@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:3000' : 'https://aidocare-backend-production.up.railway.app');
+import { API_URL } from '../config/api';
 
 async function request(path, options = {}) {
   let response;

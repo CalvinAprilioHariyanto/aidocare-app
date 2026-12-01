@@ -39,6 +39,8 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
 
       # GitHub Pages has no SPA rewrites: serve the app shell for unknown paths
       # so refreshing /aidocare-app/login (or any deep link) loads the app instead of a 404 page.
