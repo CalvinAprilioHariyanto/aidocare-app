@@ -3,7 +3,6 @@
 A modern, responsive healthcare consultation and management web application built for patients and doctors, featuring real backend full-stack integration for appointments, doctor directory, and clinical records.
 
 - **Live Frontend:** [https://calvinapriliohariyanto.github.io/aidocare-app/](https://calvinapriliohariyanto.github.io/aidocare-app/)
-- **Live Backend API:** [https://aidocare-backend-production.up.railway.app](https://aidocare-backend-production.up.railway.app/)
 - **Repository:** [https://github.com/CalvinAprilioHariyanto/aidocare-app](https://github.com/CalvinAprilioHariyanto/aidocare-app)
 
 ---
