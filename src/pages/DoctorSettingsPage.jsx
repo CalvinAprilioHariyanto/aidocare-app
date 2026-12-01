@@ -1,21 +1,21 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
+import { CheckCircle, WarningCircle } from '@phosphor-icons/react';
 import { getDoctorAccount, updateDoctorAccount } from '../services/doctorService';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Panel } from '../components/ui/Panel';
+import { Input } from '../components/ui/Input';
+import { Button } from '../components/ui/Button';
+import { Avatar } from '../components/ui/Avatar';
 
 export function DoctorSettingsPage() {
-  const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    specialty: '',
-    bio: '',
-  });
+  const [formData, setFormData] = useState({ firstName: '', lastName: '', specialty: '', bio: '' });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
-  const [success, setSuccess] = useState(null);
+  const [success, setSuccess] = useState(false);
 
   useEffect(() => {
     let active = true;
-
     getDoctorAccount()
       .then((doctor) => {
         if (active && doctor) {
@@ -33,22 +33,15 @@ export function DoctorSettingsPage() {
       .finally(() => {
         if (active) setLoading(false);
       });
-
     return () => {
       active = false;
     };
   }, []);
 
-  const initials = useMemo(() => {
-    const f = (formData.firstName || 'D').charAt(0).toUpperCase();
-    const l = (formData.lastName || 'R').charAt(0).toUpperCase();
-    return `${f}${l}`;
-  }, [formData.firstName, formData.lastName]);
-
   function handleChange(event) {
     const { name, value } = event.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    setSuccess(null);
+    setSuccess(false);
     setError(null);
   }
 
@@ -56,8 +49,7 @@ export function DoctorSettingsPage() {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
-    setSuccess(null);
-
+    setSuccess(false);
     try {
       const updated = await updateDoctorAccount(formData);
       setFormData({
@@ -66,136 +58,77 @@ export function DoctorSettingsPage() {
         specialty: updated.specialty || '',
         bio: updated.bio || '',
       });
-      setSuccess('Profile updated successfully.');
+      setSuccess(true);
     } catch (err) {
-      setError(err.message || 'Failed to update account.');
+      setError(err.message || 'Your changes weren’t saved.');
     } finally {
       setSubmitting(false);
     }
   }
 
+  const fullName = `${formData.firstName} ${formData.lastName}`.trim();
+
   return (
-    <main className="flex-1 p-4 sm:p-6 lg:p-8">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-text-primary">Settings</h1>
-        <p className="mt-1 text-sm text-text-secondary">Manage your profile and preferences.</p>
-      </div>
+    <div className="flex flex-col gap-8">
+      <PageHeader title="Settings" description="How you appear to patients in Find a doctor." />
 
-      <div className="grid gap-8 lg:grid-cols-[240px_1fr]">
-        <nav className="flex flex-col gap-2">
-          <button className="rounded-xl bg-primary-50 px-4 py-2.5 text-left text-sm font-bold text-primary">
-            Profile
-          </button>
-          <button className="rounded-xl px-4 py-2.5 text-left text-sm font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary">
-            Account
-          </button>
-          <button className="rounded-xl px-4 py-2.5 text-left text-sm font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary">
-            Availability
-          </button>
-          <button className="rounded-xl px-4 py-2.5 text-left text-sm font-medium text-text-secondary hover:bg-surface-muted hover:text-text-primary">
-            Preferences
-          </button>
-        </nav>
-
-        <div className="space-y-6">
-          <section className="rounded-[1.5rem] border border-border bg-surface p-6 shadow-sm">
-            <h2 className="mb-4 text-lg font-bold text-text-primary">Profile Information</h2>
-
-            {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <div className="h-8 w-8 animate-spin rounded-full border-3 border-primary border-t-transparent" />
+      <Panel title="Public profile" className="max-w-3xl">
+        {loading ? (
+          <div className="h-64 animate-pulse rounded-xl bg-surface-muted motion-reduce:animate-none" />
+        ) : (
+          <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+            <div className="flex items-center gap-4">
+              <Avatar name={fullName || 'Doctor'} size="lg" />
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-semibold text-text-primary">{fullName ? `dr. ${fullName}` : 'Your name'}</p>
+                <p className="truncate text-sm text-text-muted">{formData.specialty || 'Add your specialty'}</p>
               </div>
-            ) : (
-              <form onSubmit={handleSubmit}>
-                <div className="mb-6 flex items-center gap-6">
-                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-100 to-primary-200 text-2xl font-bold text-primary">
-                    {initials}
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold text-text-primary">
-                      {formData.firstName || formData.lastName
-                        ? `Dr. ${formData.firstName} ${formData.lastName}`.trim()
-                        : 'Doctor Account'}
-                    </p>
-                    <p className="text-xs text-text-secondary">
-                      {formData.specialty || 'General Practitioner'}
-                    </p>
-                  </div>
-                </div>
+            </div>
 
-                {error && (
-                  <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                    {error}
-                  </div>
-                )}
-
-                {success && (
-                  <div className="mb-4 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-                    {success}
-                  </div>
-                )}
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-bold text-text-muted">First Name</label>
-                    <input
-                      type="text"
-                      name="firstName"
-                      value={formData.firstName}
-                      onChange={handleChange}
-                      className="rounded-xl border border-border bg-surface-muted px-4 py-2 text-sm text-text-primary outline-none focus:border-primary"
-                      placeholder="e.g. Sarah"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-bold text-text-muted">Last Name</label>
-                    <input
-                      type="text"
-                      name="lastName"
-                      value={formData.lastName}
-                      onChange={handleChange}
-                      className="rounded-xl border border-border bg-surface-muted px-4 py-2 text-sm text-text-primary outline-none focus:border-primary"
-                      placeholder="e.g. Wilson"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5 sm:col-span-2">
-                    <label className="text-xs font-bold text-text-muted">Specialty</label>
-                    <input
-                      type="text"
-                      name="specialty"
-                      value={formData.specialty}
-                      onChange={handleChange}
-                      className="rounded-xl border border-border bg-surface-muted px-4 py-2 text-sm text-text-primary outline-none focus:border-primary"
-                      placeholder="e.g. Cardiology"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5 sm:col-span-2">
-                    <label className="text-xs font-bold text-text-muted">Bio</label>
-                    <textarea
-                      name="bio"
-                      rows={3}
-                      value={formData.bio}
-                      onChange={handleChange}
-                      className="rounded-xl border border-border bg-surface-muted px-4 py-2 text-sm text-text-primary outline-none focus:border-primary"
-                      placeholder="Short professional biography..."
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-6 flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-50"
-                  >
-                    {submitting ? 'Saving...' : 'Save Changes'}
-                  </button>
-                </div>
-              </form>
+            {error && (
+              <p role="alert" className="flex items-start gap-2 rounded-xl bg-red-50 px-3.5 py-3 text-sm text-red-800">
+                <WarningCircle size={18} weight="fill" className="mt-px shrink-0" aria-hidden="true" />
+                {error}
+              </p>
             )}
-          </section>
-        </div>
-      </div>
-    </main>
+            {success && (
+              <p role="status" className="flex items-center gap-2 rounded-xl bg-surface-mint px-3.5 py-3 text-sm font-medium text-primary-800">
+                <CheckCircle size={18} weight="fill" aria-hidden="true" />
+                Profile saved. Patients will see the new details right away.
+              </p>
+            )}
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Input label="First name" name="firstName" value={formData.firstName} onChange={handleChange} placeholder="Rina" />
+              <Input label="Last name" name="lastName" value={formData.lastName} onChange={handleChange} placeholder="Hartono" />
+              <div className="sm:col-span-2">
+                <Input label="Specialty" name="specialty" value={formData.specialty} onChange={handleChange} placeholder="General practice" />
+              </div>
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <label htmlFor="doctor-bio" className="text-sm font-medium text-text-primary">
+                  About you
+                </label>
+                <textarea
+                  id="doctor-bio"
+                  name="bio"
+                  rows={4}
+                  value={formData.bio}
+                  onChange={handleChange}
+                  placeholder="Your focus areas, approach to care, and languages you speak"
+                  className="w-full rounded-xl border border-border bg-surface px-3.5 py-3 text-[15px] text-text-primary outline-none transition placeholder:text-text-placeholder hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                />
+                <p className="text-xs text-text-muted">Shown on your profile when patients look for a doctor.</p>
+              </div>
+            </div>
+
+            <div className="flex justify-end border-t border-border pt-5">
+              <Button type="submit" size="md" loading={submitting}>
+                Save changes
+              </Button>
+            </div>
+          </form>
+        )}
+      </Panel>
+    </div>
   );
 }

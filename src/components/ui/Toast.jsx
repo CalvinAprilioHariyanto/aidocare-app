@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { CheckCircle, Info, Warning, X, XCircle } from '@phosphor-icons/react';
 
 // ── Toast Context & Hook ────────────────────────────────────────
 let _addToast = null;
@@ -16,33 +17,17 @@ function ToastItem({ item, onRemove }) {
   }, [item.id, onRemove]);
 
   const colors = {
-    success: 'bg-primary text-white',
+    success: 'bg-slate-900 text-white',
     error: 'bg-error text-white',
     warning: 'bg-warning text-white',
     info: 'bg-info text-white',
   };
 
   const icons = {
-    success: (
-      <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M20 6 9 17l-5-5" />
-      </svg>
-    ),
-    error: (
-      <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M18 6 6 18M6 6l12 12" />
-      </svg>
-    ),
-    warning: (
-      <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-      </svg>
-    ),
-    info: (
-      <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="12" cy="12" r="10" /><path d="M12 16v-4M12 8h.01" />
-      </svg>
-    ),
+    success: <CheckCircle size={18} weight="fill" className="shrink-0" aria-hidden="true" />,
+    error: <XCircle size={18} weight="fill" className="shrink-0" aria-hidden="true" />,
+    warning: <Warning size={18} weight="fill" className="shrink-0" aria-hidden="true" />,
+    info: <Info size={18} weight="fill" className="shrink-0" aria-hidden="true" />,
   };
 
   return (
@@ -54,9 +39,7 @@ function ToastItem({ item, onRemove }) {
         className="ml-2 opacity-70 hover:opacity-100 transition-opacity"
         aria-label="Dismiss"
       >
-        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M18 6 6 18M6 6l12 12" />
-        </svg>
+        <X size={14} weight="bold" aria-hidden="true" />
       </button>
     </div>
   );

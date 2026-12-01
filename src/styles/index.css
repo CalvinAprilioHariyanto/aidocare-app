@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&display=swap');
 @import "tailwindcss";
 
 @theme {
@@ -111,30 +111,46 @@
   }
 }
 
-@media (min-width: 1024px) and (max-height: 780px) {
-  .auth-layout--compact .auth-form-area {
-    padding-top: 1.25rem;
-    padding-bottom: 1.25rem;
-  }
+/* Queue ticket entrance: one orchestrated moment on the login screen */
+@keyframes ticket-in {
+  from { opacity: 0; transform: translateY(12px) rotate(-1.5deg); }
+  to { opacity: 1; transform: translateY(0) rotate(-1.5deg); }
+}
 
-  .auth-layout--compact .auth-logo {
-    margin-bottom: 1rem;
-  }
+/* Wrapper carries rotation + shadow (a mask would clip a box-shadow on the ticket itself). */
+.queue-ticket-wrap {
+  transform: rotate(-1.5deg);
+  filter: drop-shadow(0 20px 28px rgb(4 47 46 / 0.45));
+}
 
-  .auth-layout--compact .auth-account-switcher {
-    margin-bottom: 1rem;
-  }
+.queue-ticket {
+  /* Cut a notch into each side at the perforation line (48px above the bottom). */
+  -webkit-mask:
+    radial-gradient(circle at 0 calc(100% - 48px), transparent 9px, #000 9.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% calc(100% - 48px), transparent 9px, #000 9.5px) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle at 0 calc(100% - 48px), transparent 9px, #000 9.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% calc(100% - 48px), transparent 9px, #000 9.5px) right / 51% 100% no-repeat;
+}
 
-  .auth-layout--compact .register-heading {
-    margin-bottom: 0.75rem;
+@media (prefers-reduced-motion: no-preference) {
+  .queue-ticket-wrap {
+    animation: ticket-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) 200ms both;
   }
+}
 
-  .auth-layout--compact .register-form,
-  .auth-layout--compact .register-fields {
-    gap: 0.75rem;
+/* Printing a ticket or prescription: show only the slip. */
+@media print {
+  body * {
+    visibility: hidden;
   }
-
-  .auth-layout--compact .register-fields > div {
-    gap: 0.25rem;
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    inset: 0 auto auto 0;
+    box-shadow: none !important;
   }
 }

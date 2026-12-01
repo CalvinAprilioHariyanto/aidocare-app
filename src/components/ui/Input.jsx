@@ -1,53 +1,57 @@
 import React from 'react';
 
-export function Input({ 
-  label, 
-  error, 
-  helperText, 
+export function Input({
+  label,
+  error,
+  helperText,
   icon,
   rightElement,
-  className = '', 
+  className = '',
   id,
-  ...props 
+  ...props
 }) {
   const generatedId = React.useId();
   const inputId = id || generatedId;
-  
+  const describedById = error || helperText ? `${inputId}-description` : undefined;
+
   return (
-    <div className={`flex flex-col gap-2 ${className}`}>
+    <div className={`flex flex-col gap-1.5 ${className}`}>
       {label && (
-        <label htmlFor={inputId} className="text-sm font-medium text-text-secondary ml-1">
+        <label htmlFor={inputId} className="text-sm font-medium text-text-primary">
           {label}
         </label>
       )}
-      <div className="relative group">
+      <div className="group relative">
         {icon && (
-          <div className="absolute left-4 top-1/2 -translate-y-1/2 text-text-muted flex items-center transition-colors group-focus-within:text-primary">
+          <div className="pointer-events-none absolute left-3.5 top-1/2 flex -translate-y-1/2 items-center text-text-placeholder transition-colors group-focus-within:text-primary">
             {icon}
           </div>
         )}
         <input
           id={inputId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedById}
           className={`
-            w-full appearance-none px-4 py-3.5 rounded-xl border transition-all duration-200
-            outline-none focus:outline-none focus-visible:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10
-            disabled:bg-surface-muted disabled:text-text-muted disabled:cursor-not-allowed
+            h-12 w-full appearance-none rounded-xl border bg-surface px-3.5 text-[15px] text-text-primary
+            placeholder:text-text-placeholder transition-[border-color,box-shadow] duration-150
+            outline-none focus:border-primary focus:ring-4 focus:ring-primary/10
+            disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-muted
             ${icon ? 'pl-11' : ''}
             ${rightElement ? 'pr-12' : ''}
-            ${error 
-              ? 'border-error text-error focus:border-error focus:ring-error/20 bg-error-light/30' 
-              : 'border-border text-text-primary bg-surface hover:border-primary-300'}
+            ${error
+              ? 'border-error focus:border-error focus:ring-error/15'
+              : 'border-border hover:border-slate-300'}
           `}
           {...props}
         />
         {rightElement && (
-          <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center">
+          <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center">
             {rightElement}
           </div>
         )}
       </div>
       {(error || helperText) && (
-        <p className={`text-xs ml-1 ${error ? 'text-error font-medium' : 'text-text-muted'}`}>
+        <p id={describedById} className={`text-xs ${error ? 'font-medium text-error' : 'text-text-muted'}`}>
           {error || helperText}
         </p>
       )}

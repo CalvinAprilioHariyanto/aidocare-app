@@ -1,25 +1,24 @@
+import { CircleNotch } from '@phosphor-icons/react';
 
+import { buttonClass } from './buttonClass';
 
-export function Button({ 
-  children, 
-  variant = 'primary', 
-  className = '', 
-  ...props 
+export function Button({
+  children,
+  variant = 'primary',
+  size = 'lg',
+  loading = false,
+  className = '',
+  disabled,
+  ...props
 }) {
-  const baseStyles = "inline-flex items-center justify-center px-6 py-3.5 text-sm font-semibold rounded-xl transition-all duration-200 focus:outline-none focus:ring-4 focus:ring-primary/20 active:scale-[0.98]";
-  
-  const variants = {
-    primary: "bg-primary text-white hover:bg-primary-800 shadow-sm hover:shadow-card",
-    secondary: "bg-surface-muted text-text-primary hover:bg-border shadow-sm",
-    outline: "border-2 border-border text-text-primary hover:border-primary hover:text-primary bg-surface",
-    ghost: "bg-transparent text-primary hover:bg-primary-50"
-  };
-
   return (
-    <button 
-      className={`${baseStyles} ${variants[variant]} ${className}`}
+    <button
+      className={buttonClass({ variant, size, className })}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
     >
+      {loading && <CircleNotch size={18} weight="bold" className="motion-safe:animate-spin" aria-hidden="true" />}
       {children}
     </button>
   );

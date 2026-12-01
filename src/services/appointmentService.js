@@ -35,7 +35,10 @@ async function request(path, options = {}) {
 
   if (!response.ok) {
     const message = data.error?.message || data.message || `Request failed with status ${response.status}.`;
-    throw new Error(message);
+    const error = new Error(message);
+    error.status = response.status;
+    error.code = data.error?.code;
+    throw error;
   }
 
   return data;
@@ -73,4 +76,48 @@ export async function cancelAppointment(id) {
 
 export async function rescheduleAppointment(id, appointmentDate, startTime) {
   return updateAppointment(id, { appointmentDate, startTime });
+}
+
+// ── AI visit brief ─────────────────────────────────────────────
+
+export async function getIntakeStatus() {
+  const data = await request('/api/ai/intake/status');
+  return Boolean(data.available);
+}
+
+export async function getIntakeQuestions(description) {
+  return request('/api/ai/intake/questions', {
+    method: 'POST',
+    body: JSON.stringify({ description, consent: true }),
+  });
+}
+
+export async function submitIntake(appointmentId, { description, answers }) {
+  return request(`/api/appointments/${appointmentId}/intake`, {
+    method: 'POST',
+    body: JSON.stringify({ description, answers, consent: true }),
+  });
+}
+
+// ── Health chat (general info and triage, never a diagnosis) ──
+
+export async function sendChat(messages) {
+  return request('/api/ai/chat', {
+    method: 'POST',
+    body: JSON.stringify({ messages, consent: true }),
+  });
+}
+
+export async function submitIntakeFromChat(appointmentId, chat) {
+  return request(`/api/appointments/${appointmentId}/intake`, {
+    method: 'POST',
+    body: JSON.stringify({ chat, consent: true }),
+  });
+}
+
+// ── Patient's own medical records (with prescriptions) ──
+
+export async function listMyRecords() {
+  const data = await request('/api/patient/records');
+  return data.records || [];
 }

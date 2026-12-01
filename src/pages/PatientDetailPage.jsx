@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import {
   getPatient,
   listMedicalRecords,
@@ -13,23 +13,27 @@ import {
   discontinuePrescription,
 } from '../services/doctorService';
 import { toast } from '../components/ui/Toast';
+import { Archive, CalendarBlank, CaretLeft, Check, CircleNotch, ClipboardText, PencilSimple, Pill, Plus, StopCircle, User, WarningCircle, X } from '@phosphor-icons/react';
+import { Avatar } from '../components/ui/Avatar';
+import { BackLink } from '../components/ui/BackLink';
+import { buttonClass } from '../components/ui/buttonClass';
 
 /* ─────────────────────────────────────────────────────────────
    ICONS
 ───────────────────────────────────────────────────────────── */
 const icons = {
-  back: <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>,
-  user: <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
-  calendar: <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>,
-  clipboard: <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>,
-  pill: <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>,
-  plus: <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14"/></svg>,
-  edit: <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
-  archive: <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>,
-  stop: <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><rect x="9" y="9" width="6" height="6"/></svg>,
-  x: <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>,
-  spinner: <svg className="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" strokeOpacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round"/></svg>,
-  check: <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>,
+  back: <CaretLeft size={16} weight="bold" aria-hidden="true" />,
+  user: <User size={20} aria-hidden="true" />,
+  calendar: <CalendarBlank size={20} aria-hidden="true" />,
+  clipboard: <ClipboardText size={20} aria-hidden="true" />,
+  pill: <Pill size={20} aria-hidden="true" />,
+  plus: <Plus size={16} weight="bold" aria-hidden="true" />,
+  edit: <PencilSimple size={16} aria-hidden="true" />,
+  archive: <Archive size={16} aria-hidden="true" />,
+  stop: <StopCircle size={16} aria-hidden="true" />,
+  x: <X size={18} aria-hidden="true" />,
+  spinner: <CircleNotch size={20} weight="bold" className="motion-safe:animate-spin" aria-hidden="true" />,
+  check: <Check size={16} weight="bold" aria-hidden="true" />,
 };
 
 /* ─────────────────────────────────────────────────────────────
@@ -46,9 +50,6 @@ function fmtDate(iso) {
   return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
-function initials(first, last) {
-  return `${first?.[0] || ''}${last?.[0] || ''}`.toUpperCase() || '?';
-}
 
 /* ─────────────────────────────────────────────────────────────
    STATUS BADGE
@@ -65,8 +66,8 @@ function StatusBadge({ status }) {
     NO_SHOW: 'bg-slate-50 text-slate-500 border-slate-200',
   };
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${map[status] || map.PENDING}`}>
-      {status?.replace('_', ' ')}
+    <span className={`inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${map[status] || map.PENDING}`}>
+      {status ? status.charAt(0) + status.slice(1).toLowerCase().replace('_', '-') : ''}
     </span>
   );
 }
@@ -89,7 +90,7 @@ function Field({ label, required, children, error }) {
 function Input({ className = '', ...props }) {
   return (
     <input
-      className={`w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text-primary placeholder:text-text-placeholder focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 transition ${className}`}
+      className={`w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text-primary placeholder:text-text-placeholder focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10 transition ${className}`}
       {...props}
     />
   );
@@ -99,7 +100,7 @@ function Textarea({ className = '', rows = 3, ...props }) {
   return (
     <textarea
       rows={rows}
-      className={`w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text-primary placeholder:text-text-placeholder focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 resize-none transition ${className}`}
+      className={`w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text-primary placeholder:text-text-placeholder focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10 resize-none transition ${className}`}
       {...props}
     />
   );
@@ -117,10 +118,10 @@ function Modal({ title, onClose, children, wide = false }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className={`relative w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} max-h-[90vh] overflow-y-auto rounded-2xl bg-surface shadow-2xl`}>
+      <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
+      <div className={`relative w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} max-h-[90vh] overflow-y-auto rounded-2xl bg-surface shadow-xl`}>
         <div className="flex items-center justify-between border-b border-border px-6 py-4">
-          <h2 className="text-lg font-bold text-text-primary">{title}</h2>
+          <h2 className="text-lg font-semibold text-text-primary">{title}</h2>
           <button onClick={onClose} className="rounded-lg p-1.5 text-text-muted hover:bg-surface-muted hover:text-text-primary transition">
             {icons.x}
           </button>
@@ -183,7 +184,7 @@ function MedicalRecordForm({ initial = {}, onSubmit, loading }) {
       </Field>
       <div className="flex justify-end gap-3 pt-2">
         <button type="submit" disabled={loading}
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-60 disabled:cursor-not-allowed">
+          className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-800 disabled:opacity-60 disabled:cursor-not-allowed">
           {loading ? icons.spinner : icons.check}
           {loading ? 'Saving…' : 'Save Record'}
         </button>
@@ -248,7 +249,7 @@ function PrescriptionForm({ initial = {}, onSubmit, loading }) {
       </Field>
       <div className="flex justify-end gap-3 pt-2">
         <button type="submit" disabled={loading}
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-60 disabled:cursor-not-allowed">
+          className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-800 disabled:opacity-60 disabled:cursor-not-allowed">
           {loading ? icons.spinner : icons.check}
           {loading ? 'Saving…' : 'Save Prescription'}
         </button>
@@ -346,7 +347,7 @@ function MedicalRecordsTab({ patientId, patientName }) {
       {/* Header */}
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-bold text-text-primary">Medical Records</h2>
+          <h2 className="text-lg font-semibold text-text-primary">Medical Records</h2>
           <p className="text-sm text-text-secondary">{records.length} record{records.length !== 1 ? 's' : ''} found</p>
         </div>
         <div className="flex items-center gap-3">
@@ -361,7 +362,7 @@ function MedicalRecordsTab({ patientId, patientName }) {
           </label>
           <button
             onClick={() => setModal('create')}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 active:scale-[0.98]"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-800"
           >
             {icons.plus} New Record
           </button>
@@ -392,7 +393,7 @@ function MedicalRecordsTab({ patientId, patientName }) {
           <p className="mt-1 text-xs text-text-muted">Create the first record for {patientName}</p>
           <button
             onClick={() => setModal('create')}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-700"
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-800"
           >
             {icons.plus} Create Record
           </button>
@@ -403,11 +404,11 @@ function MedicalRecordsTab({ patientId, patientName }) {
       {!loading && !error && records.length > 0 && (
         <div className="space-y-3">
           {records.map(rec => (
-            <div key={rec.id} className="rounded-2xl border border-border bg-surface p-5 shadow-sm transition hover:border-primary-200 hover:shadow-card">
+            <div key={rec.id} className="rounded-2xl border border-border bg-surface p-5 transition hover:border-primary-200">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <h3 className="text-base font-bold text-text-primary">{rec.title}</h3>
+                    <h3 className="text-base font-semibold text-text-primary">{rec.title}</h3>
                     <StatusBadge status={rec.status} />
                   </div>
                   {rec.diagnosis && (
@@ -492,27 +493,27 @@ function RecordDetailView({ record }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-xl font-bold text-text-primary">{record.title}</h3>
+        <h3 className="text-xl font-semibold text-text-primary">{record.title}</h3>
         <StatusBadge status={record.status} />
       </div>
       <p className="text-sm text-text-muted">{fmtDate(record.createdAt)}</p>
 
       {sections.map(s => (
         <div key={s.label} className="rounded-xl border border-border bg-surface-muted/50 p-4">
-          <p className="mb-1 text-xs font-bold uppercase tracking-wider text-text-muted">{s.label}</p>
+          <p className="mb-1 text-xs font-semibold text-text-muted">{s.label}</p>
           <p className="text-sm text-text-primary whitespace-pre-wrap">{s.value}</p>
         </div>
       ))}
 
       {record.prescriptions?.length > 0 && (
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-text-muted">Prescriptions ({record.prescriptions.length})</p>
+          <p className="mb-2 text-xs font-semibold text-text-muted">Prescriptions ({record.prescriptions.length})</p>
           <div className="space-y-2">
             {record.prescriptions.map(p => (
               <div key={p.id} className="flex items-center justify-between rounded-xl border border-border bg-surface p-3">
                 <div>
                   <p className="text-sm font-semibold text-text-primary">{p.medication}</p>
-                  <p className="text-xs text-text-muted">{p.dosage} · {p.frequency} · {p.duration}</p>
+                  <p className="text-xs text-text-muted">{[p.dosage, p.frequency, p.duration].filter(Boolean).join(', ')}</p>
                 </div>
                 <StatusBadge status={p.status} />
               </div>
@@ -606,12 +607,12 @@ function PrescriptionsTab({ patientId, patientName }) {
       {/* Header */}
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-bold text-text-primary">Prescriptions</h2>
+          <h2 className="text-lg font-semibold text-text-primary">Prescriptions</h2>
           <p className="text-sm text-text-secondary">{prescriptions.length} prescription{prescriptions.length !== 1 ? 's' : ''}</p>
         </div>
         <button
           onClick={() => setModal('create')}
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 active:scale-[0.98]"
+          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-800"
         >
           {icons.plus} New Prescription
         </button>
@@ -641,7 +642,7 @@ function PrescriptionsTab({ patientId, patientName }) {
           <p className="mt-1 text-xs text-text-muted">Issue the first prescription for {patientName}</p>
           <button
             onClick={() => setModal('create')}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-700"
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-800"
           >
             {icons.plus} Issue Prescription
           </button>
@@ -652,24 +653,24 @@ function PrescriptionsTab({ patientId, patientName }) {
       {!loading && !error && prescriptions.length > 0 && (
         <div className="space-y-3">
           {prescriptions.map(rx => (
-            <div key={rx.id} className="rounded-2xl border border-border bg-surface p-5 shadow-sm transition hover:border-primary-200 hover:shadow-card">
+            <div key={rx.id} className="rounded-2xl border border-border bg-surface p-5 transition hover:border-primary-200">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 mb-2">
-                    <h3 className="text-base font-bold text-text-primary">{rx.medication}</h3>
+                    <h3 className="text-base font-semibold text-text-primary">{rx.medication}</h3>
                     <StatusBadge status={rx.status} />
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                     <div className="rounded-lg bg-surface-muted px-3 py-2">
-                      <p className="font-semibold text-text-muted uppercase tracking-wide mb-0.5">Dosage</p>
+                      <p className="font-semibold text-text-muted mb-0.5">Dosage</p>
                       <p className="font-medium text-text-primary">{rx.dosage}</p>
                     </div>
                     <div className="rounded-lg bg-surface-muted px-3 py-2">
-                      <p className="font-semibold text-text-muted uppercase tracking-wide mb-0.5">Frequency</p>
+                      <p className="font-semibold text-text-muted mb-0.5">Frequency</p>
                       <p className="font-medium text-text-primary">{rx.frequency}</p>
                     </div>
                     <div className="rounded-lg bg-surface-muted px-3 py-2">
-                      <p className="font-semibold text-text-muted uppercase tracking-wide mb-0.5">Duration</p>
+                      <p className="font-semibold text-text-muted mb-0.5">Duration</p>
                       <p className="font-medium text-text-primary">{rx.duration}</p>
                     </div>
                   </div>
@@ -746,13 +747,13 @@ function AppointmentsTab({ appointments }) {
 
   return (
     <div className="space-y-3">
-      <h2 className="text-lg font-bold text-text-primary mb-4">Appointment History</h2>
+      <h2 className="text-lg font-semibold text-text-primary mb-4">Appointment History</h2>
       {appointments.map(apt => (
-        <div key={apt.id} className="flex items-center justify-between rounded-2xl border border-border bg-surface p-4 shadow-sm">
+        <div key={apt.id} className="flex items-center justify-between rounded-2xl border border-border bg-surface p-4">
           <div>
-            <p className="text-sm font-bold text-text-primary">{fmtDate(apt.appointmentDate)}</p>
+            <p className="text-sm font-semibold text-text-primary">{fmtDate(apt.appointmentDate)}</p>
             <p className="text-xs text-text-muted">
-              Queue #{apt.queueNumber || '—'} · {apt.startTime ? new Date(apt.startTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '—'}
+              Queue {apt.queueNumber || '—'}, {apt.startTime ? new Date(apt.startTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '—'}
             </p>
           </div>
           <StatusBadge status={apt.status} />
@@ -777,11 +778,11 @@ function OverviewTab({ patient }) {
 
   return (
     <div>
-      <h2 className="text-lg font-bold text-text-primary mb-4">Patient Overview</h2>
+      <h2 className="text-lg font-semibold text-text-primary mb-4">Patient Overview</h2>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {fields.map(f => (
           <div key={f.label} className="rounded-xl border border-border bg-surface-muted/50 p-4">
-            <p className="mb-1 text-xs font-bold uppercase tracking-wider text-text-muted">{f.label}</p>
+            <p className="mb-1 text-xs font-semibold text-text-muted">{f.label}</p>
             <p className="text-sm font-semibold text-text-primary">{f.value || '—'}</p>
           </div>
         ))}
@@ -796,7 +797,7 @@ function OverviewTab({ patient }) {
 const TABS = [
   { id: 'overview', label: 'Overview', icon: icons.user },
   { id: 'appointments', label: 'Appointments', icon: icons.calendar },
-  { id: 'records', label: 'Medical Records', icon: icons.clipboard },
+  { id: 'records', label: 'Medical records', icon: icons.clipboard },
   { id: 'prescriptions', label: 'Prescriptions', icon: icons.pill },
 ];
 
@@ -819,25 +820,25 @@ export function PatientDetailPage() {
 
   if (loading) {
     return (
-      <main className="flex-1 p-4 sm:p-6 lg:p-8">
+      <div>
         <div className="flex items-center justify-center py-24 text-primary">
           {icons.spinner}
           <span className="ml-2 text-sm text-text-muted">Loading patient…</span>
         </div>
-      </main>
+      </div>
     );
   }
 
   if (error) {
     return (
-      <main className="flex-1 p-4 sm:p-6 lg:p-8">
+      <div>
         <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
           <p className="text-sm font-semibold text-red-700">{error}</p>
           <button onClick={() => navigate('/doctor/patients')} className="mt-4 text-sm font-semibold text-primary hover:underline">
             ← Back to Patients
           </button>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -846,56 +847,46 @@ export function PatientDetailPage() {
   const patientName = `${patient.firstName || ''} ${patient.lastName || ''}`.trim() || 'Patient';
 
   return (
-    <main className="flex-1 p-4 sm:p-6 lg:p-8">
-      {/* Breadcrumb */}
-      <div className="mb-6 flex items-center gap-2 text-sm text-text-muted">
-        <Link to="/doctor/patients" className="flex items-center gap-1 hover:text-primary transition">
-          {icons.back} Patients
-        </Link>
-        <span>/</span>
-        <span className="font-semibold text-text-primary">{patientName}</span>
-      </div>
+    <div>
+      <BackLink to="/doctor/patients">Patients</BackLink>
 
-      {/* Patient Header */}
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center rounded-2xl border border-border bg-surface p-6 shadow-sm">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-xl font-bold text-white shadow-sm">
-          {initials(patient.firstName, patient.lastName)}
-        </div>
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold text-text-primary">{patientName}</h1>
-          <div className="mt-1 flex flex-wrap gap-3 text-sm text-text-secondary">
-            {patient.gender && <span>{patient.gender}</span>}
-            {patient.dateOfBirth && <span>{age(patient.dateOfBirth)} years old</span>}
-            {patient.user?.email && <span>{patient.user.email}</span>}
-          </div>
+      {/* Patient header */}
+      <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-center">
+        <Avatar name={patientName} size="xl" />
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-text-primary">{patientName}</h1>
+          <p className="mt-1 text-[15px] text-text-muted">
+            {[patient.dateOfBirth ? `${age(patient.dateOfBirth)} years` : null, patient.gender, patient.user?.email].filter(Boolean).join(", ") || "No details on file"}
+          </p>
           {patient.allergies?.length > 0 && (
-            <div className="mt-2 flex items-center gap-2">
-              <span className="text-xs font-semibold text-error uppercase tracking-wide">Allergies:</span>
-              <span className="text-xs font-medium text-text-primary">{patient.allergies.join(', ')}</span>
-            </div>
+            <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-red-50 px-3 py-1 text-sm text-red-800">
+              <WarningCircle size={16} weight="fill" aria-hidden="true" />
+              <span><span className="font-semibold">Allergies:</span> {patient.allergies.join(", ")}</span>
+            </p>
           )}
         </div>
-        <div className="flex gap-2 shrink-0">
-          <Link
-            to={`/doctor/patients/${patientId}/records/new`}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700"
-            onClick={e => { e.preventDefault(); setActiveTab('records'); }}
-          >
-            {icons.plus} New Record
-          </Link>
-        </div>
+        <button
+          type="button"
+          onClick={() => setActiveTab("records")}
+          className={buttonClass({ className: "shrink-0" })}
+        >
+          {icons.plus} New record
+        </button>
       </div>
 
       {/* Tabs */}
-      <div className="mb-6 flex items-center gap-1 overflow-x-auto rounded-2xl border border-border bg-surface p-1.5 shadow-sm">
+      <div className="mb-6 flex gap-6 overflow-x-auto border-b border-border" role="tablist" aria-label="Patient sections">
         {TABS.map(tab => (
           <button
             key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${
+            className={`-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 pb-3 text-sm font-semibold transition-colors ${
               activeTab === tab.id
-                ? 'bg-primary text-white shadow-sm'
-                : 'text-text-secondary hover:bg-surface-muted hover:text-text-primary'
+                ? "border-primary text-primary-800"
+                : "border-transparent text-text-muted hover:text-text-primary"
             }`}
           >
             {tab.icon}
@@ -905,12 +896,12 @@ export function PatientDetailPage() {
       </div>
 
       {/* Tab Content */}
-      <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
+      <div className="rounded-2xl border border-border bg-surface p-6">
         {activeTab === 'overview' && <OverviewTab patient={patient} />}
         {activeTab === 'appointments' && <AppointmentsTab appointments={patient.appointments} />}
         {activeTab === 'records' && <MedicalRecordsTab patientId={patientId} patientName={patientName} />}
         {activeTab === 'prescriptions' && <PrescriptionsTab patientId={patientId} patientName={patientName} />}
       </div>
-    </main>
+    </div>
   );
 }

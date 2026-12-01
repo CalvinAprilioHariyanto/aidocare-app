@@ -1,38 +1,54 @@
 import { Link, useLocation } from 'react-router-dom';
+import { FileText, GearSix, Hourglass } from '@phosphor-icons/react';
 import { DashboardLayout } from '../components/dashboard/DashboardLayout';
+import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
+import { buttonClass } from '../components/ui/buttonClass';
 
 const pageInfo = {
-  '/patient/find-doctor': { title: 'Find a Doctor', description: 'Search and filter available specialists.' },
-  '/patient/appointments': { title: 'Appointments', description: 'View and manage your appointment schedule.' },
-  '/patient/records': { title: 'Medical Records', description: 'Access your complete medical history.' },
-  '/patient/health-profile': { title: 'Health Profile', description: 'View and update your health information.' },
-  '/patient/settings': { title: 'Settings', description: 'Manage your account preferences.' },
+  '/patient/records': {
+    title: 'Medical records',
+    description: 'Notes and results your doctors add after each visit.',
+    icon: FileText,
+    emptyTitle: 'Records aren’t available here yet',
+    emptyBody: 'Your doctor can still see and add notes from your visits. They’ll appear on this page in a later update.',
+  },
+  '/patient/settings': {
+    title: 'Settings',
+    description: 'Account, password, and notification preferences.',
+    icon: GearSix,
+    emptyTitle: 'Settings are on the way',
+    emptyBody: 'To change your account details for now, update your health profile.',
+  },
 };
 
 export function PlaceholderPage() {
   const { pathname } = useLocation();
-  const info = pageInfo[pathname] || { title: 'Coming Soon', description: 'This page is under development.' };
+  const info = pageInfo[pathname] || {
+    title: 'Not available yet',
+    description: '',
+    icon: Hourglass,
+    emptyTitle: 'This page isn’t ready yet',
+    emptyBody: 'Head back home to keep going.',
+  };
 
   return (
     <DashboardLayout>
-      <div className="flex flex-col items-center justify-center py-24 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-50 text-primary mb-6">
-          <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="2" />
-            <path d="M12 8v4M12 16h.01" />
-          </svg>
+      <div className="flex flex-col gap-8">
+        <PageHeader title={info.title} description={info.description} />
+        <div className="rounded-2xl border border-border bg-surface">
+          <EmptyState
+            icon={info.icon}
+            title={info.emptyTitle}
+            description={info.emptyBody}
+            action={(
+              <Link to={pathname === '/patient/settings' ? '/patient/health-profile' : '/patient'} className={buttonClass({ variant: 'outline', size: 'sm' })}>
+                {pathname === '/patient/settings' ? 'Open health profile' : 'Back to home'}
+              </Link>
+            )}
+            className="py-16"
+          />
         </div>
-        <h1 className="text-2xl font-bold text-text-primary mb-2">{info.title}</h1>
-        <p className="text-sm text-text-muted mb-8 max-w-sm">{info.description}<br/>This feature is coming soon.</p>
-        <Link
-          to="/patient"
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-800"
-        >
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-          Back to Dashboard
-        </Link>
       </div>
     </DashboardLayout>
   );

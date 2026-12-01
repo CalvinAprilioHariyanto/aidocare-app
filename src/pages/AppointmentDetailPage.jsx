@@ -1,26 +1,35 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { CalendarBlank, CalendarX, ClockClockwise, WarningCircle } from '@phosphor-icons/react';
 import { DashboardLayout } from '../components/dashboard/DashboardLayout';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Panel } from '../components/ui/Panel';
+import { StatusBadge } from '../components/ui/StatusBadge';
+import { Avatar } from '../components/ui/Avatar';
+import { BackLink } from '../components/ui/BackLink';
+import { Button } from '../components/ui/Button';
+import { Modal } from '../components/ui/Modal';
+import { EmptyState } from '../components/ui/EmptyState';
+import { buttonClass } from '../components/ui/buttonClass';
 import { useAppointments } from '../context/AppointmentContext';
 import { getDoctor } from '../services/doctorService';
-
-const statusColors = {
-  confirmed: 'bg-success-light text-success',
-  pending: 'bg-warning-light text-warning',
-  cancelled: 'bg-error-light text-error',
-  completed: 'bg-surface-muted text-text-muted',
-};
+import { getDoctorName, getSpecialty } from '../utils/appointments';
+import { VisitIntakeFlow } from '../components/intake/VisitIntakeFlow';
+import { VisitBrief } from '../components/intake/VisitBrief';
+import { VisitTicket } from '../components/tickets/VisitTicket';
+import { TicketViewer } from '../components/tickets/TicketViewer';
+import { useAuth } from '../context/AuthContext';
+import { QrCode } from '@phosphor-icons/react';
 
 function formatDate(dateStr) {
-  if (!dateStr) return '—';
-  return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  if (!dateStr) return 'Not set';
+  return new Date(`${dateStr}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 }
 
 function formatTime(time) {
-  if (!time) return '—';
+  if (!time) return 'Not set';
   const [h, m] = time.split(':').map(Number);
-  const suffix = h >= 12 ? 'PM' : 'AM';
-  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${suffix}`;
+  return `${String(h).padStart(2, '0')}.${String(m).padStart(2, '0')}`;
 }
 
 function getAvailableDates(doctor, count = 14) {
@@ -32,19 +41,22 @@ function getAvailableDates(doctor, count = 14) {
     const d = new Date(today);
     d.setDate(today.getDate() + i);
     const dayOfWeek = d.getDay();
-    if (availability[dayOfWeek] && availability[dayOfWeek].length > 0) {
-      const y = d.getFullYear();
-      const mo = String(d.getMonth() + 1).padStart(2, '0');
-      const da = String(d.getDate()).padStart(2, '0');
-      dates.push({ date: `${y}-${mo}-${da}`, dayOfWeek, label: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) });
+    if (availability[dayOfWeek]?.length > 0) {
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      dates.push({ date: iso, dayOfWeek, label: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) });
     }
   }
   return dates;
 }
 
+const optionClass = (active) =>
+  `rounded-xl border text-center text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
+    active ? 'border-primary bg-surface-mint text-primary-800 ring-1 ring-primary' : 'border-border bg-surface text-text-primary hover:border-primary-300'
+  }`;
+
 export function AppointmentDetailPage() {
   const { appointmentId } = useParams();
-  const { appointments, rescheduleAppointment, cancelAppointment } = useAppointments();
+  const { appointments, loading, rescheduleAppointment, cancelAppointment, reloadAppointments } = useAppointments();
 
   const appointment = appointments.find((a) => a.id === appointmentId);
 
@@ -55,6 +67,8 @@ export function AppointmentDetailPage() {
   const [rescheduleTime, setRescheduleTime] = useState('');
   const [actionError, setActionError] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
+  const [showTicket, setShowTicket] = useState(() => new URLSearchParams(window.location.search).get('ticket') === '1');
+  const { user } = useAuth();
 
   useEffect(() => {
     let active = true;
@@ -75,23 +89,34 @@ export function AppointmentDetailPage() {
   const availableDates = useMemo(() => (doctor ? getAvailableDates(doctor) : []), [doctor]);
   const rescheduleSlots = useMemo(() => {
     if (!doctor || !rescheduleDate) return [];
-    return (doctor.availability && doctor.availability[rescheduleDate.dayOfWeek]) || [];
+    return doctor.availability?.[rescheduleDate.dayOfWeek] || [];
   }, [doctor, rescheduleDate]);
 
   if (!appointment) {
     return (
       <DashboardLayout>
-        <div className="flex flex-col items-center justify-center py-24 text-center">
-          <p className="text-lg font-semibold text-text-primary">Appointment not found</p>
-          <Link to="/patient/appointments" className="mt-4 text-sm font-medium text-primary hover:underline">← Back to appointments</Link>
-        </div>
+        <BackLink to="/patient/appointments">Appointments</BackLink>
+        {loading ? (
+          <div className="h-64 animate-pulse rounded-2xl bg-surface-muted motion-reduce:animate-none" aria-label="Loading visit" />
+        ) : (
+          <div className="rounded-2xl border border-border bg-surface">
+            <EmptyState
+              icon={CalendarBlank}
+              title="We couldn’t find this visit"
+              description="It may have been removed, or the link is out of date."
+              action={<Link to="/patient/appointments" className={buttonClass({ size: 'sm' })}>See all appointments</Link>}
+            />
+          </div>
+        )}
       </DashboardLayout>
     );
   }
 
-  const doctorName = appointment.doctorName || appointment.doctor?.name || `Dr. ${appointment.doctor?.firstName || 'Doctor'} ${appointment.doctor?.lastName || ''}`.trim();
-  const specialty = appointment.specialty || appointment.doctor?.specialty || 'General Practice';
+  const doctorName = getDoctorName(appointment);
+  const specialty = getSpecialty(appointment);
   const location = appointment.location || doctor?.location || 'Aido Care Clinic';
+  const queue = appointment.queueNumber != null ? String(appointment.queueNumber).padStart(2, '0') : null;
+  const isActive = appointment.status === 'confirmed' || appointment.status === 'pending';
 
   async function handleCancel() {
     setActionLoading(true);
@@ -107,225 +132,222 @@ export function AppointmentDetailPage() {
   }
 
   async function handleReschedule() {
-    if (rescheduleDate && rescheduleTime) {
-      setActionLoading(true);
-      setActionError('');
-      try {
-        await rescheduleAppointment(appointment.id, rescheduleDate.date, rescheduleTime);
-        setShowRescheduleModal(false);
-        setRescheduleDate(null);
-        setRescheduleTime('');
-      } catch (err) {
-        setActionError(err.message);
-      } finally {
-        setActionLoading(false);
-      }
+    if (!rescheduleDate || !rescheduleTime) return;
+    setActionLoading(true);
+    setActionError('');
+    try {
+      await rescheduleAppointment(appointment.id, rescheduleDate.date, rescheduleTime);
+      setShowRescheduleModal(false);
+      setRescheduleDate(null);
+      setRescheduleTime('');
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setActionLoading(false);
     }
   }
 
-  const isActive = appointment.status === 'confirmed' || appointment.status === 'pending';
+  const errorBox = actionError && (
+    <p role="alert" className="mb-4 flex items-start gap-2 rounded-xl bg-red-50 px-3.5 py-3 text-sm text-red-800">
+      <WarningCircle size={18} weight="fill" className="mt-px shrink-0" aria-hidden="true" />
+      {actionError}
+    </p>
+  );
 
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-6 lg:gap-8">
-        {/* Back link */}
-        <Link to="/patient/appointments" className="inline-flex items-center gap-1.5 text-sm font-medium text-text-muted hover:text-primary transition-colors self-start">
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
-          Back to appointments
-        </Link>
+      <div className="flex flex-col gap-8">
+        <PageHeader
+          back={<BackLink to="/patient/appointments">Appointments</BackLink>}
+          title={formatDate(appointment.date)}
+          description={`${formatTime(appointment.time)} with ${doctorName}`}
+          actions={<StatusBadge status={appointment.status} className="!text-sm !px-3 !py-1" />}
+        />
 
-        {/* Main card */}
-        <div className="rounded-xl border border-border bg-surface p-5 sm:p-6 lg:p-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex flex-col gap-6">
+          <Panel>
             <div className="flex items-center gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-base font-bold text-primary">
-                {doctorName.split(' ').slice(1).map((n) => n[0]).join('') || 'DR'}
+              <Avatar name={doctorName} size="lg" />
+              <div className="min-w-0">
+                <p className="truncate text-lg font-semibold text-text-primary">{doctorName}</p>
+                <p className="truncate text-sm text-text-muted">{specialty}</p>
+              </div>
+            </div>
+
+            <dl className="mt-6 grid gap-5 border-t border-border pt-6 sm:grid-cols-2">
+              <div>
+                <dt className="text-sm text-text-muted">Date</dt>
+                <dd className="mt-0.5 font-medium text-text-primary">{formatDate(appointment.date)}</dd>
               </div>
               <div>
-                <h1 className="text-xl font-bold text-text-primary">{doctorName}</h1>
-                <p className="text-sm text-text-muted">{specialty}</p>
+                <dt className="text-sm text-text-muted">Time</dt>
+                <dd className="mt-0.5 font-medium tabular-nums text-text-primary">{formatTime(appointment.time)}</dd>
               </div>
-            </div>
-            <span className={`self-start inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold capitalize ${statusColors[appointment.status] || 'bg-surface-muted text-text-muted'}`}>
-              {appointment.status}
-            </span>
+              <div>
+                <dt className="text-sm text-text-muted">Visit type</dt>
+                <dd className="mt-0.5 font-medium text-text-primary">{appointment.consultationType || 'General consultation'}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-text-muted">Location</dt>
+                <dd className="mt-0.5 font-medium text-text-primary">{location}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-sm text-text-muted">Booking reference</dt>
+                <dd className="mt-0.5 truncate font-mono text-sm text-text-secondary">{appointment.id}</dd>
+              </div>
+            </dl>
+          </Panel>
+          {isActive ? (
+            <VisitIntakeFlow appointmentId={appointment.id} existingBrief={appointment.intakeBrief} onSaved={() => reloadAppointments()} />
+          ) : appointment.intakeBrief ? (
+            <Panel title="What your doctor saw before the visit">
+              <VisitBrief brief={appointment.intakeBrief} />
+            </Panel>
+          ) : null}
           </div>
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="rounded-lg bg-surface-muted p-4">
-              <p className="text-xs text-text-muted">Date</p>
-              <p className="mt-1 text-sm font-medium text-text-primary">{formatDate(appointment.date)}</p>
-            </div>
-            <div className="rounded-lg bg-surface-muted p-4">
-              <p className="text-xs text-text-muted">Time</p>
-              <p className="mt-1 text-sm font-medium text-text-primary">{formatTime(appointment.time)}</p>
-            </div>
-            <div className="rounded-lg bg-surface-muted p-4">
-              <p className="text-xs text-text-muted">Consultation Type</p>
-              <p className="mt-1 text-sm font-medium text-text-primary">{appointment.consultationType || 'General Consultation'}</p>
-            </div>
-            <div className="rounded-lg bg-surface-muted p-4">
-              <p className="text-xs text-text-muted">Location</p>
-              <p className="mt-1 text-sm font-medium text-text-primary">{location}</p>
-            </div>
-            <div className="rounded-lg bg-surface-muted p-4">
-              <p className="text-xs text-text-muted">Queue Number</p>
-              <p className="mt-1 text-sm font-medium text-text-primary">{appointment.queueNumber ? `#${appointment.queueNumber}` : '—'}</p>
-            </div>
-            <div className="rounded-lg bg-surface-muted p-4">
-              <p className="text-xs text-text-muted">Appointment ID</p>
-              <p className="mt-1 text-sm font-mono font-medium text-text-primary truncate">{appointment.id}</p>
-            </div>
-          </div>
+          <div className="flex flex-col gap-6">
+            <section className="rounded-2xl bg-primary p-6 text-white" aria-label="Queue number">
+              <p className="text-sm text-primary-100">Queue number</p>
+              <p className="mt-1 text-5xl font-bold leading-none tracking-[-0.03em]">{queue || '—'}</p>
+              <p className="mt-3 text-sm text-primary-100">
+                {queue ? 'Show this at the front desk when you arrive.' : 'You’ll get a number on the day of your visit.'}
+              </p>
+              {isActive && (
+                <button
+                  type="button"
+                  onClick={() => setShowTicket(true)}
+                  className="mt-5 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-white text-sm font-semibold text-primary-800 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  <QrCode size={18} weight="bold" aria-hidden="true" />
+                  Show ticket
+                </button>
+              )}
+            </section>
 
-          {/* Action buttons */}
-          {isActive && (
-            <div className="mt-8 flex flex-wrap gap-3 border-t border-border pt-6">
-              <button
-                type="button"
-                onClick={() => {
-                  setActionError('');
-                  setShowRescheduleModal(true);
-                }}
-                className="rounded-xl border border-border px-5 py-2.5 text-sm font-semibold text-text-primary transition hover:bg-surface-muted"
-              >
-                Reschedule
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActionError('');
-                  setShowCancelModal(true);
-                }}
-                className="rounded-xl border border-error-200 px-5 py-2.5 text-sm font-semibold text-error transition hover:bg-error-50"
-              >
-                Cancel Appointment
-              </button>
-            </div>
-          )}
+            {isActive && (
+              <Panel title="Need a change?" description="Reschedule or cancel up to your visit time.">
+                <div className="flex flex-col gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="md"
+                    onClick={() => {
+                      setActionError('');
+                      setShowRescheduleModal(true);
+                    }}
+                  >
+                    <ClockClockwise size={18} aria-hidden="true" />
+                    Reschedule
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="danger"
+                    size="md"
+                    onClick={() => {
+                      setActionError('');
+                      setShowCancelModal(true);
+                    }}
+                  >
+                    <CalendarX size={18} aria-hidden="true" />
+                    Cancel visit
+                  </Button>
+                </div>
+              </Panel>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Cancel Confirmation Modal */}
-      {showCancelModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-text-primary">Cancel Appointment?</h3>
-            <p className="mt-2 text-sm text-text-muted">
-              Are you sure you want to cancel your appointment with {doctorName} on {formatDate(appointment.date)} at {formatTime(appointment.time)}?
-            </p>
-            {actionError && (
-              <div className="mt-3 rounded-lg bg-error-50 p-3 text-xs text-error">
-                {actionError}
+      <Modal
+        open={showCancelModal}
+        onClose={() => !actionLoading && setShowCancelModal(false)}
+        title="Cancel this visit?"
+        description={`Your visit with ${doctorName} on ${formatDate(appointment.date)} at ${formatTime(appointment.time)} will be cancelled and your queue number released.`}
+        footer={(
+          <>
+            <Button type="button" variant="outline" size="md" onClick={() => setShowCancelModal(false)} disabled={actionLoading}>
+              Keep visit
+            </Button>
+            <Button type="button" size="md" className="!bg-red-600 hover:!bg-red-700" onClick={handleCancel} loading={actionLoading}>
+              Cancel visit
+            </Button>
+          </>
+        )}
+      >
+        {errorBox || <p className="text-sm text-text-muted">You can book a new time afterwards.</p>}
+      </Modal>
+
+      <Modal
+        open={showRescheduleModal}
+        onClose={() => !actionLoading && setShowRescheduleModal(false)}
+        title="Pick a new time"
+        description={`Open times with ${doctorName}.`}
+        size="lg"
+        footer={(
+          <>
+            <Button type="button" variant="outline" size="md" onClick={() => setShowRescheduleModal(false)} disabled={actionLoading}>
+              Keep current time
+            </Button>
+            <Button type="button" size="md" onClick={handleReschedule} disabled={!rescheduleDate || !rescheduleTime} loading={actionLoading}>
+              Move visit
+            </Button>
+          </>
+        )}
+      >
+        {errorBox}
+        <p className="text-sm font-medium text-text-primary">Day</p>
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="New day">
+          {availableDates.map((d) => (
+            <button
+              key={d.date}
+              type="button"
+              role="radio"
+              aria-checked={rescheduleDate?.date === d.date}
+              onClick={() => {
+                setRescheduleDate(d);
+                setRescheduleTime('');
+              }}
+              className={`${optionClass(rescheduleDate?.date === d.date)} h-11`}
+            >
+              {d.label}
+            </button>
+          ))}
+        </div>
+
+        {rescheduleDate && (
+          <>
+            <p className="mt-5 text-sm font-medium text-text-primary">Time</p>
+            {rescheduleSlots.length === 0 ? (
+              <p className="mt-2 text-sm text-text-muted">No open times on this day.</p>
+            ) : (
+              <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="New time">
+                {rescheduleSlots.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    role="radio"
+                    aria-checked={rescheduleTime === t}
+                    onClick={() => setRescheduleTime(t)}
+                    className={`${optionClass(rescheduleTime === t)} h-11 tabular-nums`}
+                  >
+                    {formatTime(t)}
+                  </button>
+                ))}
               </div>
             )}
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setShowCancelModal(false)}
-                disabled={actionLoading}
-                className="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-surface-muted disabled:opacity-50"
-              >
-                Keep Appointment
-              </button>
-              <button
-                type="button"
-                onClick={handleCancel}
-                disabled={actionLoading}
-                className="rounded-xl bg-error px-4 py-2 text-sm font-semibold text-white hover:bg-error/90 disabled:opacity-50"
-              >
-                {actionLoading ? 'Cancelling…' : 'Yes, Cancel'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Reschedule Modal */}
-      {showRescheduleModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-surface p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-text-primary">Reschedule Appointment</h3>
-            <p className="mt-1 text-sm text-text-muted">Select a new date and time for your consultation.</p>
-
-            {actionError && (
-              <div className="mt-3 rounded-lg bg-error-50 p-3 text-xs text-error">
-                {actionError}
-              </div>
-            )}
-
-            <div className="mt-5 space-y-4">
-              <div>
-                <label className="text-xs font-semibold uppercase tracking-wider text-text-muted">Select Date</label>
-                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {availableDates.map((d) => (
-                    <button
-                      key={d.date}
-                      type="button"
-                      onClick={() => {
-                        setRescheduleDate(d);
-                        setRescheduleTime('');
-                      }}
-                      className={`rounded-xl border p-2.5 text-center text-xs font-medium transition ${
-                        rescheduleDate?.date === d.date
-                          ? 'border-primary bg-primary text-white shadow-sm'
-                          : 'border-border bg-surface text-text-primary hover:border-primary-300'
-                      }`}
-                    >
-                      {d.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {rescheduleDate && (
-                <div>
-                  <label className="text-xs font-semibold uppercase tracking-wider text-text-muted">Select Time</label>
-                  {rescheduleSlots.length === 0 ? (
-                    <p className="mt-2 text-xs text-text-muted">No slots available for this day.</p>
-                  ) : (
-                    <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                      {rescheduleSlots.map((t) => (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => setRescheduleTime(t)}
-                          className={`rounded-lg border p-2 text-center text-xs font-medium transition ${
-                            rescheduleTime === t
-                              ? 'border-primary bg-primary text-white shadow-sm'
-                              : 'border-border bg-surface text-text-primary hover:border-primary-300'
-                          }`}
-                        >
-                          {formatTime(t)}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="mt-6 flex justify-end gap-3 border-t border-border pt-4">
-              <button
-                type="button"
-                onClick={() => setShowRescheduleModal(false)}
-                disabled={actionLoading}
-                className="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-surface-muted disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleReschedule}
-                disabled={!rescheduleDate || !rescheduleTime || actionLoading}
-                className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {actionLoading ? 'Updating…' : 'Confirm Reschedule'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
+      <TicketViewer open={showTicket} onClose={() => setShowTicket(false)} title="Your queue ticket">
+        <VisitTicket
+          appointment={appointment}
+          patientName={[user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Patient'}
+          doctorName={doctorName}
+          specialty={specialty}
+        />
+      </TicketViewer>
     </DashboardLayout>
   );
 }

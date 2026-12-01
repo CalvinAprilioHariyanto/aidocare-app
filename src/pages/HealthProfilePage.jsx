@@ -1,480 +1,387 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CheckCircle, Plus, Trash } from '@phosphor-icons/react';
 import { useAuth } from '../context/AuthContext';
+import { DashboardLayout } from '../components/dashboard/DashboardLayout';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Panel } from '../components/ui/Panel';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
+import { Logo } from '../components/ui/Logo';
 import { getPatientProfile, updatePatientProfile } from '../services/patientService';
 
 const bloodTypes = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+const genders = ['Female', 'Male'];
 
 const emptyProfile = {
-	firstName: '',
-	lastName: '',
-	dateOfBirth: '',
-	gender: '',
-	phone: '',
-	bloodType: '',
-	height: '',
-	weight: '',
-	allergies: '',
-	medicalConditions: '',
-	currentMedications: '',
-	previousSurgeries: '',
-	otherMedicalInfo: '',
-	emergencyContacts: [{ name: '', relationship: '', phone: '' }],
+  firstName: '',
+  lastName: '',
+  dateOfBirth: '',
+  gender: '',
+  phone: '',
+  bloodType: '',
+  height: '',
+  weight: '',
+  allergies: '',
+  medicalConditions: '',
+  currentMedications: '',
+  previousSurgeries: '',
+  otherMedicalInfo: '',
+  emergencyContacts: [{ name: '', relationship: '', phone: '' }],
 };
 
-const registrationSteps = [
-	{ title: 'Personal Information', description: 'Tell us a little about yourself.' },
-	{ title: 'Basic Health', description: 'Add health details that can help personalize your care.' },
-	{ title: 'Medical History', description: 'Share any relevant medical history.' },
-	{ title: 'Emergency Contact', description: 'Add someone we can contact in an emergency.' },
+const sections = [
+  { id: 'personal', title: 'About you', description: 'Used to identify you at the clinic.' },
+  { id: 'health', title: 'Health basics', description: 'Helps your doctor prepare before you arrive.' },
+  { id: 'history', title: 'Medical history', description: 'Anything a new doctor should know.' },
+  { id: 'emergency', title: 'Emergency contact', description: 'Who we call if something happens during a visit.' },
 ];
 
 const PROFILE_STORAGE_KEY = 'aido_patient_profile';
 
+function FieldLabel({ htmlFor, children, hint }) {
+  return (
+    <label htmlFor={htmlFor} className="text-sm font-medium text-text-primary">
+      {children}
+      {hint && <span className="ml-1 font-normal text-text-muted">{hint}</span>}
+    </label>
+  );
+}
+
+function ChoiceGroup({ label, options, value, onChange, name }) {
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="mb-1.5 text-sm font-medium text-text-primary">{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const active = value === option;
+          return (
+            <label
+              key={option}
+              className={`flex h-10 min-w-[3.25rem] cursor-pointer items-center justify-center rounded-xl border px-3.5 text-sm font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary ${
+                active ? 'border-primary bg-surface-mint text-primary-800 ring-1 ring-primary' : 'border-border bg-surface text-text-primary hover:border-primary-300'
+              }`}
+            >
+              <input type="radio" name={name} value={option} checked={active} onChange={() => onChange(option)} className="sr-only" />
+              {option}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+const textareaClass =
+  'w-full rounded-xl border border-border bg-surface px-3.5 py-3 text-[15px] text-text-primary outline-none transition placeholder:text-text-placeholder hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10';
+
 export function HealthProfilePage({ registrationMode = false }) {
-	const { user, logout } = useAuth();
-	const navigate = useNavigate();
-	const [profile, setProfile] = useState(() => {
-		const initialProfile = {
-			...emptyProfile,
-			firstName: user?.firstName || '',
-			lastName: user?.lastName || '',
-			phone: user?.phone || '',
-		};
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const storageKey = `${PROFILE_STORAGE_KEY}:${user?.email || 'patient'}`;
 
-		try {
-			const savedProfile = localStorage.getItem(`${PROFILE_STORAGE_KEY}:${user?.email || 'patient'}`);
-			return savedProfile ? { ...initialProfile, ...JSON.parse(savedProfile) } : initialProfile;
-		} catch {
-			return initialProfile;
-		}
-	});
-	const [saved, setSaved] = useState(false);
-	const [photoName, setPhotoName] = useState('profile-photo.jpg');
-	const [photoPreview, setPhotoPreview] = useState('');
-	const [isBloodDropdownOpen, setIsBloodDropdownOpen] = useState(false);
-	const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
-	const [isMonthDropdownOpen, setIsMonthDropdownOpen] = useState(false);
-	const [calendarMonth, setCalendarMonth] = useState(new Date().getMonth());
-	const [calendarYear, setCalendarYear] = useState(new Date().getFullYear());
-	const [activeStep, setActiveStep] = useState(0);
+  const [profile, setProfile] = useState(() => {
+    const initialProfile = {
+      ...emptyProfile,
+      firstName: user?.firstName || '',
+      lastName: user?.lastName || '',
+      phone: user?.phone || '',
+    };
+    try {
+      const savedProfile = localStorage.getItem(storageKey);
+      return savedProfile ? { ...initialProfile, ...JSON.parse(savedProfile) } : initialProfile;
+    } catch {
+      return initialProfile;
+    }
+  });
+  const [saved, setSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [activeStep, setActiveStep] = useState(0);
 
-	useEffect(() => {
-		let active = true;
-		getPatientProfile()
-			.then((serverProfile) => {
-				if (active && serverProfile) {
-					setProfile((current) => ({
-						...current,
-						firstName: serverProfile.firstName || current.firstName,
-						lastName: serverProfile.lastName || current.lastName,
-						phone: serverProfile.phone || current.phone,
-						dateOfBirth: serverProfile.dateOfBirth || current.dateOfBirth,
-						gender: serverProfile.gender || current.gender,
-						allergies: Array.isArray(serverProfile.allergies)
-							? serverProfile.allergies.join(', ')
-							: (serverProfile.allergies || current.allergies),
-					}));
-				}
-			})
-			.catch(() => {
-				// Fallback to local storage if server profile is unavailable
-			});
+  useEffect(() => {
+    let active = true;
+    getPatientProfile()
+      .then((serverProfile) => {
+        if (active && serverProfile) {
+          setProfile((current) => ({
+            ...current,
+            firstName: serverProfile.firstName || current.firstName,
+            lastName: serverProfile.lastName || current.lastName,
+            phone: serverProfile.phone || current.phone,
+            dateOfBirth: serverProfile.dateOfBirth ? String(serverProfile.dateOfBirth).slice(0, 10) : current.dateOfBirth,
+            gender: serverProfile.gender || current.gender,
+            allergies: Array.isArray(serverProfile.allergies)
+              ? serverProfile.allergies.join(', ')
+              : serverProfile.allergies || current.allergies,
+          }));
+        }
+      })
+      .catch(() => {
+        // Keep the locally saved copy if the server profile is unavailable.
+      });
 
-		return () => {
-			active = false;
-		};
-	}, []);
+    return () => {
+      active = false;
+    };
+  }, []);
 
-	const initials = useMemo(() => {
-		const first = (profile.firstName || 'P').charAt(0).toUpperCase();
-		const last = (profile.lastName || 'A').charAt(0).toUpperCase();
-		return `${first}${last}`;
-	}, [profile.firstName, profile.lastName]);
+  function update(name, value) {
+    setProfile((current) => ({ ...current, [name]: value }));
+    setSaved(false);
+  }
 
-	function handleChange(event) {
-		const { name, value } = event.target;
-		setProfile((current) => ({ ...current, [name]: value }));
-		setSaved(false);
-	}
+  function handleChange(event) {
+    update(event.target.name, event.target.value);
+  }
 
-	function handleEmergencyChange(index, field, value) {
-		setProfile((current) => ({
-			...current,
-			emergencyContacts: current.emergencyContacts.map((contact, contactIndex) =>
-				contactIndex === index ? { ...contact, [field]: value } : contact
-			),
-		}));
-		setSaved(false);
-	}
+  function handleEmergencyChange(index, field, value) {
+    setProfile((current) => ({
+      ...current,
+      emergencyContacts: current.emergencyContacts.map((contact, i) => (i === index ? { ...contact, [field]: value } : contact)),
+    }));
+    setSaved(false);
+  }
 
-	function addEmergencyContact() {
-		setProfile((current) => ({
-			...current,
-			emergencyContacts: [...current.emergencyContacts, { name: '', relationship: '', phone: '' }],
-		}));
-	}
+  function addEmergencyContact() {
+    setProfile((current) => ({
+      ...current,
+      emergencyContacts: [...current.emergencyContacts, { name: '', relationship: '', phone: '' }],
+    }));
+  }
 
-	function removeEmergencyContact(index) {
-		setProfile((current) => ({
-			...current,
-			emergencyContacts: current.emergencyContacts.length === 1
-				? [{ name: '', relationship: '', phone: '' }]
-				: current.emergencyContacts.filter((_, contactIndex) => contactIndex !== index),
-		}));
-	}
+  function removeEmergencyContact(index) {
+    setProfile((current) => ({
+      ...current,
+      emergencyContacts:
+        current.emergencyContacts.length === 1
+          ? [{ name: '', relationship: '', phone: '' }]
+          : current.emergencyContacts.filter((_, i) => i !== index),
+    }));
+  }
 
-	function handlePhotoUpload(event) {
-		const file = event.target.files?.[0];
-		if (!file) return;
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setIsSaving(true);
+    const profileToSave = {
+      ...profile,
+      emergencyContacts: profile.emergencyContacts.filter((c) => c.name || c.relationship || c.phone),
+    };
 
-		if (photoPreview.startsWith('blob:')) URL.revokeObjectURL(photoPreview);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(profileToSave));
+    } catch {
+      // Local storage is a convenience copy only.
+    }
 
-		setPhotoName(file.name);
-		setPhotoPreview(URL.createObjectURL(file));
-		setSaved(false);
-	}
+    try {
+      await updatePatientProfile({
+        firstName: profile.firstName,
+        lastName: profile.lastName,
+        phone: profile.phone,
+        dateOfBirth: profile.dateOfBirth || undefined,
+        gender: profile.gender || undefined,
+        allergies: profile.allergies || undefined,
+      });
+    } catch (error) {
+      console.error('Failed to sync profile with server:', error);
+    }
 
-	function handleBloodTypeSelect(type) {
-		setProfile((current) => ({ ...current, bloodType: type }));
-		setIsBloodDropdownOpen(false);
-		setSaved(false);
-	}
+    setIsSaving(false);
+    setSaved(true);
+    if (registrationMode) navigate('/patient', { replace: true });
+  }
 
-	function formatLocalDate(date) {
-		const year = date.getFullYear();
-		const month = String(date.getMonth() + 1).padStart(2, '0');
-		const day = String(date.getDate()).padStart(2, '0');
-		return `${year}-${month}-${day}`;
-	}
+  function handleFillLater() {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(profile));
+    } catch (error) {
+      console.error('Failed to save profile', error);
+    }
+    navigate('/patient', { replace: true });
+  }
 
-	function closeDatePicker() {
-		setIsDatePickerOpen(false);
-		setIsMonthDropdownOpen(false);
-	}
+  const showSection = (index) => !registrationMode || activeStep === index;
 
-	function handleDateSelect(day) {
-		const selectedDate = new Date(calendarYear, calendarMonth, day);
-		setProfile((current) => ({ ...current, dateOfBirth: formatLocalDate(selectedDate) }));
-		closeDatePicker();
-		setSaved(false);
-	}
+  const sectionBodies = [
+    <div key="personal" className="grid gap-5 md:grid-cols-2">
+      <Input label="First name" name="firstName" value={profile.firstName} onChange={handleChange} autoComplete="given-name" />
+      <Input label="Last name" name="lastName" value={profile.lastName} onChange={handleChange} autoComplete="family-name" />
+      <div className="flex flex-col gap-1.5">
+        <FieldLabel htmlFor="dateOfBirth">Date of birth</FieldLabel>
+        <input
+          id="dateOfBirth"
+          name="dateOfBirth"
+          type="date"
+          max={new Date().toISOString().slice(0, 10)}
+          value={profile.dateOfBirth}
+          onChange={handleChange}
+          className="h-12 w-full rounded-xl border border-border bg-surface px-3.5 text-[15px] text-text-primary outline-none transition hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10"
+        />
+      </div>
+      <Input label="Phone number" name="phone" type="tel" value={profile.phone} onChange={handleChange} autoComplete="tel" />
+      <div className="md:col-span-2">
+        <ChoiceGroup label="Sex" name="gender" options={genders} value={profile.gender} onChange={(value) => update('gender', value)} />
+      </div>
+    </div>,
 
-	function handleYearInput(value) {
-		const nextYear = Number(value);
-		if (!Number.isNaN(nextYear)) setCalendarYear(Math.min(2100, Math.max(1900, nextYear)));
-	}
+    <div key="health" className="grid gap-5 md:grid-cols-2">
+      <div className="md:col-span-2">
+        <ChoiceGroup label="Blood type" name="bloodType" options={bloodTypes} value={profile.bloodType} onChange={(value) => update('bloodType', value)} />
+      </div>
+      <Input label="Height" name="height" value={profile.height} onChange={handleChange} placeholder="170 cm" inputMode="decimal" />
+      <Input label="Weight" name="weight" value={profile.weight} onChange={handleChange} placeholder="62 kg" inputMode="decimal" />
+      <div className="md:col-span-2">
+        <Input
+          label="Allergies"
+          name="allergies"
+          value={profile.allergies}
+          onChange={handleChange}
+          placeholder="Peanuts, penicillin"
+          helperText="Separate with commas. Write “None” if you have no known allergies."
+        />
+      </div>
+      <div className="md:col-span-2">
+        <Input label="Ongoing conditions" name="medicalConditions" value={profile.medicalConditions} onChange={handleChange} placeholder="Asthma, type 2 diabetes" />
+      </div>
+    </div>,
 
-	function handleMonthChange(value) {
-		setCalendarMonth(Number(value));
-		setIsMonthDropdownOpen(false);
-	}
+    <div key="history" className="grid gap-5">
+      <Input label="Current medications" name="currentMedications" value={profile.currentMedications} onChange={handleChange} placeholder="Metformin 500 mg, vitamin D" />
+      <Input label="Past surgeries" name="previousSurgeries" value={profile.previousSurgeries} onChange={handleChange} placeholder="Appendectomy (2017)" />
+      <div className="flex flex-col gap-1.5">
+        <FieldLabel htmlFor="otherMedicalInfo" hint="(optional)">Anything else</FieldLabel>
+        <textarea
+          id="otherMedicalInfo"
+          name="otherMedicalInfo"
+          value={profile.otherMedicalInfo}
+          onChange={handleChange}
+          rows={4}
+          className={textareaClass}
+          placeholder="Family history, preferences, or anything your doctor should know"
+        />
+      </div>
+    </div>,
 
-	function changeMonth(direction) {
-		let nextMonth = calendarMonth + direction;
-		let nextYear = calendarYear;
-		if (nextMonth > 11) {
-			nextMonth = 0;
-			nextYear += 1;
-		} else if (nextMonth < 0) {
-			nextMonth = 11;
-			nextYear -= 1;
-		}
-		setCalendarMonth(nextMonth);
-		setCalendarYear(nextYear);
-	}
+    <div key="emergency" className="flex flex-col gap-4">
+      {profile.emergencyContacts.map((contact, index) => (
+        <div key={index} className="rounded-xl border border-border p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-sm font-semibold text-text-primary">Contact {index + 1}</p>
+            {profile.emergencyContacts.length > 1 && (
+              <button
+                type="button"
+                onClick={() => removeEmergencyContact(index)}
+                className="inline-flex items-center gap-1 rounded-md text-sm font-medium text-red-700 hover:underline"
+              >
+                <Trash size={16} aria-hidden="true" />
+                Remove
+              </button>
+            )}
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            <Input label="Name" value={contact.name} onChange={(e) => handleEmergencyChange(index, 'name', e.target.value)} placeholder="Rina Wijaya" />
+            <Input label="Relationship" value={contact.relationship} onChange={(e) => handleEmergencyChange(index, 'relationship', e.target.value)} placeholder="Mother" />
+            <Input label="Phone" type="tel" value={contact.phone} onChange={(e) => handleEmergencyChange(index, 'phone', e.target.value)} placeholder="0812 3456 7891" />
+          </div>
+        </div>
+      ))}
+      <button
+        type="button"
+        onClick={addEmergencyContact}
+        className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-border text-sm font-semibold text-primary hover:border-primary-300 hover:bg-surface-mint"
+      >
+        <Plus size={16} weight="bold" aria-hidden="true" />
+        Add another contact
+      </button>
+    </div>,
+  ];
 
-	function getCalendarDays() {
-		const startWeekday = new Date(calendarYear, calendarMonth, 1).getDay();
-		const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
-		const previousMonthDays = new Date(calendarYear, calendarMonth, 0).getDate();
-		const days = [];
+  // ---- Onboarding (right after registration): one section at a time ----
+  if (registrationMode) {
+    const step = sections[activeStep];
+    const isLast = activeStep === sections.length - 1;
+    return (
+      <div className="min-h-screen bg-background">
+        <header className="flex h-16 items-center justify-between border-b border-border bg-surface px-5 sm:px-8">
+          <Logo />
+          <button type="button" onClick={handleFillLater} className="rounded-md text-sm font-semibold text-primary hover:underline">
+            Skip for now
+          </button>
+        </header>
 
-		for (let index = startWeekday - 1; index >= 0; index -= 1) {
-			days.push({ day: previousMonthDays - index, isCurrentMonth: false });
-		}
-		for (let day = 1; day <= daysInMonth; day += 1) {
-			days.push({ day, isCurrentMonth: true });
-		}
-		while (days.length % 7 !== 0) {
-			days.push({ day: days.length - startWeekday - daysInMonth + 1, isCurrentMonth: false });
-		}
-		return days;
-	}
+        <form onSubmit={handleSubmit} className="mx-auto max-w-2xl px-5 py-8 sm:py-12">
+          <ol className="mb-8 flex gap-2" aria-label="Profile setup progress">
+            {sections.map((s, i) => (
+              <li key={s.id} className="flex-1">
+                <span className={`block h-1.5 rounded-full ${i <= activeStep ? 'bg-primary' : 'bg-border'}`} />
+                <span className="sr-only">{`${s.title}${i < activeStep ? ' (done)' : i === activeStep ? ' (current)' : ''}`}</span>
+              </li>
+            ))}
+          </ol>
 
-	async function handleSubmit(event) {
-		event.preventDefault();
-		const profileToSave = {
-			...profile,
-			emergencyContacts: profile.emergencyContacts.filter(
-				(contact) => contact.name || contact.relationship || contact.phone
-			),
-		};
+          <p className="text-sm font-medium text-text-muted">Step {activeStep + 1} of {sections.length}</p>
+          <h1 className="mt-1 text-[28px] font-semibold tracking-[-0.02em] text-text-primary">{step.title}</h1>
+          <p className="mt-1.5 text-[15px] text-text-muted">{step.description}</p>
 
-		try {
-			localStorage.setItem(`${PROFILE_STORAGE_KEY}:${user?.email || 'patient'}`, JSON.stringify(profileToSave));
-		} catch {
-			// Local storage fallback
-		}
+          <div className="mt-8 rounded-2xl border border-border bg-surface p-5 sm:p-6">{sectionBodies[activeStep]}</div>
 
-		try {
-			await updatePatientProfile({
-				firstName: profile.firstName,
-				lastName: profile.lastName,
-				phone: profile.phone,
-				dateOfBirth: profile.dateOfBirth || undefined,
-				gender: profile.gender || undefined,
-				allergies: profile.allergies || undefined,
-			});
-		} catch (error) {
-			console.error('Failed to sync profile with server:', error);
-		}
+          <div className="mt-6 flex items-center justify-between gap-3">
+            <Button type="button" variant="outline" size="md" onClick={() => setActiveStep((s) => Math.max(0, s - 1))} className={activeStep === 0 ? 'invisible' : ''}>
+              Back
+            </Button>
+            {isLast ? (
+              <Button type="submit" size="md" loading={isSaving}>
+                Save and continue
+              </Button>
+            ) : (
+              <Button type="button" size="md" onClick={() => setActiveStep((s) => s + 1)}>
+                Next
+              </Button>
+            )}
+          </div>
+          <p className="mt-6 text-center text-sm text-text-muted">You can change any of this later from Health profile.</p>
+        </form>
+      </div>
+    );
+  }
 
-		setSaved(true);
-		navigate('/patient', { replace: true });
-	}
+  // ---- Regular profile page inside the app ----
+  return (
+    <DashboardLayout>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-8">
+        <PageHeader
+          title="Health profile"
+          description="Your doctor sees this before each visit. Keep it up to date."
+          actions={(
+            <Button type="submit" size="md" loading={isSaving}>
+              Save changes
+            </Button>
+          )}
+        />
 
-	function handleFillLater() {
-		try {
-			localStorage.setItem(`${PROFILE_STORAGE_KEY}:${user?.email || 'patient'}`, JSON.stringify(profile));
-		} catch (error) {
-			console.error('Failed to save profile', error);
-		}
-		navigate('/patient', { replace: true });
-	}
+        {saved && (
+          <p role="status" className="flex items-center gap-2 rounded-xl bg-surface-mint px-4 py-3 text-sm font-medium text-primary-800">
+            <CheckCircle size={18} weight="fill" aria-hidden="true" />
+            Profile saved.
+          </p>
+        )}
 
-	function goToStep(step) {
-		setActiveStep(Math.min(registrationSteps.length - 1, Math.max(0, step)));
-		closeDatePicker();
-		setIsBloodDropdownOpen(false);
-	}
+        <div className="flex flex-col gap-6">
+          {sections.map((section, index) =>
+            showSection(index) ? (
+              <Panel key={section.id} title={section.title} description={section.description}>
+                {sectionBodies[index]}
+              </Panel>
+            ) : null
+          )}
+        </div>
 
-	return (
-		<div className={registrationMode ? 'fixed inset-0 h-dvh overflow-hidden bg-background' : 'min-h-screen bg-background px-4 py-6 sm:px-6 lg:px-8'}>
-			<div className={registrationMode ? 'relative mx-auto flex h-full max-w-5xl flex-col overflow-hidden px-4 py-3 sm:px-6 sm:py-5 lg:px-8' : 'mx-auto max-w-7xl'}>
-				{registrationMode ? (
-					<header className="mb-3 flex shrink-0 items-center justify-between gap-2 sm:mb-5 sm:gap-4">
-						<div className="flex items-center gap-3">
-							<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-sm font-bold text-white shadow-card sm:h-11 sm:w-11">AC</div>
-							<div className="min-w-0">
-								<p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Aido Care</p>
-								<h1 className="text-base font-bold text-text-primary sm:text-lg">Set up your health profile</h1>
-							</div>
-						</div>
-					</header>
-				) : (
-					<header className="mb-8 rounded-[2rem] bg-surface p-5 shadow-card sm:p-6 lg:p-8">
-						<div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-							<div className="flex items-center gap-4">
-								<div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-xl font-bold text-white shadow-card">
-									{initials}
-								</div>
-								<div>
-									<p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">Aido Care</p>
-									<h1 className="mt-1 text-2xl font-bold text-text-primary sm:text-3xl">
-										{registrationMode ? 'COMPLETE YOUR HEALTH PROFILE' : 'HEALTH PROFILE'}
-									</h1>
-								</div>
-							</div>
-							<div className="flex flex-wrap items-center gap-3">
-								<button type="button" onClick={logout} className="inline-flex items-center justify-center rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text-primary transition hover:border-primary hover:text-primary">
-									Logout
-								</button>
-								<Button type="submit" form="patient-profile-form">
-									{registrationMode ? 'Save Profile' : 'Save Changes'}
-								</Button>
-							</div>
-						</div>
-					</header>
-				)}
-
-				{registrationMode && (
-					<div className="mb-3 shrink-0 sm:mb-5">
-						<div className="mb-3 flex items-center justify-between gap-3">
-							<p className="text-sm font-semibold text-text-primary">Step {activeStep + 1} of {registrationSteps.length}</p>
-							<p className="text-sm text-text-muted">{Math.round(((activeStep + 1) / registrationSteps.length) * 100)}% complete</p>
-						</div>
-						<div className="h-2 overflow-hidden rounded-full bg-primary-100">
-							<div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${((activeStep + 1) / registrationSteps.length) * 100}%` }} />
-						</div>
-						<div className="mt-3 sm:mt-5">
-							<p className="text-sm font-semibold text-primary">HEALTH PROFILE</p>
-							<h2 className="mt-1 text-xl font-bold text-text-primary sm:text-3xl">{registrationSteps[activeStep].title}</h2>
-							<p className="mt-2 text-sm text-text-secondary">{registrationSteps[activeStep].description}</p>
-						</div>
-					</div>
-				)}
-
-				<div className={registrationMode ? 'flex min-h-0 flex-1 flex-col pb-24' : 'grid gap-6 xl:grid-cols-[1.6fr_0.8fr]'}>
-					<form id="patient-profile-form" onSubmit={handleSubmit} className={registrationMode ? 'flex min-h-0 flex-1 flex-col space-y-3 sm:space-y-4' : 'space-y-6'}>
-						<section className={`rounded-3xl border border-border bg-surface p-4 shadow-card sm:rounded-[2rem] sm:p-6 ${registrationMode && activeStep !== 0 ? 'hidden' : ''} ${registrationMode && activeStep === 0 ? 'flex min-h-0 flex-1 flex-col' : ''}`}>
-							<div className={`mb-4 flex items-center gap-3 sm:mb-5 ${registrationMode ? 'max-sm:hidden' : ''}`}>
-								<span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary-50 text-sm font-bold text-primary">01</span>
-								<h2 className="text-xl font-bold text-text-primary">Personal Information</h2>
-							</div>
-							<div className={`grid gap-4 md:grid-cols-2 ${registrationMode && activeStep === 0 ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1' : ''}`}>
-								<Input label="First Name" name="firstName" type="text" value={profile.firstName} onChange={handleChange} />
-								<Input label="Last Name" name="lastName" type="text" value={profile.lastName} onChange={handleChange} />
-								<div>
-									<label className="mb-2 block text-sm font-medium text-text-secondary ml-1">Date of Birth</label>
-									<div className="relative">
-										<button type="button" onClick={() => setIsDatePickerOpen((current) => !current)} className={`flex w-full items-center justify-between rounded-xl border bg-surface px-4 py-3.5 text-left shadow-sm transition-all duration-200 ${isDatePickerOpen ? 'border-primary ring-4 ring-primary/10' : 'border-border hover:border-primary-300'}`}>
-											<span className={`text-base ${profile.dateOfBirth ? 'text-text-primary' : 'text-text-placeholder'}`}>
-												{profile.dateOfBirth ? new Date(profile.dateOfBirth).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : 'mm/dd/yyyy'}
-											</span>
-											<svg viewBox="0 0 24 24" fill="none" className="h-5 w-5 text-text-muted" aria-hidden="true">
-												<rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.8" />
-												<path d="M8 3v4M16 3v4M3 9h18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-											</svg>
-										</button>
-										{isDatePickerOpen && (
-											<div className="absolute z-20 mt-2 w-full rounded-2xl border border-primary-200 bg-surface p-3 shadow-card">
-												<div className="mb-3 flex items-center justify-between gap-2">
-													<button type="button" onClick={() => changeMonth(-1)} className="flex h-8 w-8 items-center justify-center rounded-full text-lg text-text-primary hover:bg-primary-50">←</button>
-													<div className="relative flex items-center gap-2 rounded-xl border border-border bg-surface-muted px-2 py-1.5">
-														<button type="button" aria-expanded={isMonthDropdownOpen} onClick={() => setIsMonthDropdownOpen((current) => !current)} className="flex items-center gap-1 rounded-lg px-1.5 py-1 text-sm font-semibold text-text-primary transition hover:bg-primary-50 hover:text-primary">
-															{new Date(2024, calendarMonth, 1).toLocaleString('en-US', { month: 'long' })}
-															<svg viewBox="0 0 20 20" fill="none" className={`h-4 w-4 transition-transform ${isMonthDropdownOpen ? 'rotate-180' : ''}`} aria-hidden="true"><path d="m5 7.5 5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-														</button>
-														{isMonthDropdownOpen && (
-															<div className="absolute left-0 top-full z-30 mt-2 grid w-56 grid-cols-3 gap-1 rounded-2xl border border-primary-100 bg-surface p-2 shadow-xl shadow-primary/10">
-																{Array.from({ length: 12 }, (_, index) => (
-																	<button key={index} type="button" onClick={() => handleMonthChange(index)} className={`rounded-xl px-2 py-2 text-sm font-medium transition ${calendarMonth === index ? 'bg-primary text-white shadow-sm' : 'text-text-secondary hover:bg-primary-50 hover:text-primary'}`}>
-																		{new Date(2024, index, 1).toLocaleString('en-US', { month: 'short' })}
-																	</button>
-																))}
-															</div>
-														)}
-														<input type="number" min="1900" max="2100" value={calendarYear} onChange={(event) => handleYearInput(event.target.value)} className="w-20 rounded-lg border border-border bg-white px-2 py-1 text-sm font-semibold text-text-primary outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10" />
-													</div>
-													<button type="button" onClick={() => changeMonth(1)} className="flex h-8 w-8 items-center justify-center rounded-full text-lg text-text-primary hover:bg-primary-50">→</button>
-												</div>
-												<div className="mb-2 grid grid-cols-7 text-center text-xs font-semibold text-text-muted">
-													{['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((day) => <span key={day}>{day}</span>)}
-												</div>
-												<div className="grid grid-cols-7 gap-1">
-													{getCalendarDays().map(({ day, isCurrentMonth }, index) => {
-														const selectedDate = profile.dateOfBirth ? new Date(profile.dateOfBirth) : null;
-														const isSelected = selectedDate && selectedDate.getDate() === day && selectedDate.getMonth() === calendarMonth && selectedDate.getFullYear() === calendarYear && isCurrentMonth;
-														const today = new Date();
-														const isToday = today.getDate() === day && today.getMonth() === calendarMonth && today.getFullYear() === calendarYear && isCurrentMonth;
-														return (
-															<button key={`${day}-${index}`} type="button" onClick={() => isCurrentMonth && handleDateSelect(day)} className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm transition ${!isCurrentMonth ? 'text-text-placeholder opacity-50' : 'text-text-primary hover:bg-primary-50'} ${isSelected ? 'bg-primary text-white shadow-sm' : ''} ${isToday && !isSelected ? 'border border-primary/30 bg-primary-50 text-primary' : ''}`}>
-																{day}
-															</button>
-														);
-													})}
-												</div>
-											</div>
-										)}
-									</div>
-								</div>
-								<Input label="Gender" name="gender" type="text" value={profile.gender} onChange={handleChange} placeholder="Male / Female" />
-								<div className="md:col-span-2"><Input label="Phone" name="phone" type="tel" value={profile.phone} onChange={handleChange} /></div>
-							</div>
-						</section>
-
-						<section className={`rounded-3xl border border-border bg-surface p-4 shadow-card sm:rounded-[2rem] sm:p-6 ${registrationMode && activeStep !== 1 ? 'hidden' : ''} ${registrationMode && activeStep === 1 ? 'flex min-h-0 flex-1 flex-col' : ''}`}>
-							<div className={`mb-4 flex items-center gap-3 sm:mb-5 ${registrationMode ? 'max-sm:hidden' : ''}`}><span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary-50 text-sm font-bold text-primary">02</span><h2 className="text-xl font-bold text-text-primary">Basic Health</h2></div>
-							<div className={`grid gap-4 md:grid-cols-2 ${registrationMode && activeStep === 1 ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1' : ''}`}>
-								<div>
-									<label className="mb-2 block text-sm font-medium text-text-secondary ml-1">Blood Type</label>
-									<div className="relative">
-										<button type="button" onClick={() => setIsBloodDropdownOpen((current) => !current)} className={`flex w-full items-center justify-between rounded-xl border bg-surface px-4 py-3.5 text-left shadow-sm transition-all duration-200 ${isBloodDropdownOpen ? 'border-primary ring-4 ring-primary/10' : 'border-border hover:border-primary-300'}`}>
-											<span className={`text-base ${profile.bloodType ? 'text-text-primary' : 'text-text-placeholder'}`}>{profile.bloodType || 'Select blood type'}</span>
-											<svg viewBox="0 0 20 20" fill="none" className={`h-4 w-4 text-text-muted transition-transform duration-200 ${isBloodDropdownOpen ? 'rotate-180' : ''}`} aria-hidden="true"><path d="M5 7.5 10 12.5 15 7.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-										</button>
-										{isBloodDropdownOpen && <div className="absolute z-20 mt-2 w-full overflow-hidden rounded-2xl border border-primary-200 bg-surface shadow-card">{bloodTypes.map((type) => <button key={type} type="button" onClick={() => handleBloodTypeSelect(type)} className={`flex w-full items-center justify-between px-4 py-3 text-left text-lg font-medium transition-colors ${profile.bloodType === type ? 'bg-primary text-white' : 'text-text-primary hover:bg-primary-50 hover:text-primary'}`}><span>{type}</span>{profile.bloodType === type && <span className="text-sm font-semibold">✓</span>}</button>)}</div>}
-									</div>
-								</div>
-								<Input label="Height" name="height" type="text" value={profile.height} onChange={handleChange} placeholder="170 cm" />
-								<Input label="Weight" name="weight" type="text" value={profile.weight} onChange={handleChange} placeholder="62 kg" />
-								<Input label="Allergies" name="allergies" type="text" value={profile.allergies} onChange={handleChange} placeholder="Peanuts, Penicillin" />
-								<div className="md:col-span-2"><Input label="Medical Conditions" name="medicalConditions" type="text" value={profile.medicalConditions} onChange={handleChange} placeholder="Asthma, Diabetes" /></div>
-							</div>
-						</section>
-
-						<section className={`rounded-3xl border border-border bg-surface p-4 shadow-card sm:rounded-[2rem] sm:p-6 ${registrationMode && activeStep !== 2 ? 'hidden' : ''} ${registrationMode && activeStep === 2 ? 'flex min-h-0 flex-1 flex-col' : ''}`}>
-							<div className={`mb-4 flex items-center gap-3 sm:mb-5 ${registrationMode ? 'max-sm:hidden' : ''}`}><span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary-50 text-sm font-bold text-primary">03</span><h2 className="text-xl font-bold text-text-primary">Medical History</h2></div>
-							<div className={`grid gap-4 md:grid-cols-2 ${registrationMode && activeStep === 2 ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1' : ''}`}>
-								<div className="md:col-span-2"><Input label="Current Medications" name="currentMedications" type="text" value={profile.currentMedications} onChange={handleChange} placeholder="Vitamin C, Ibuprofen" /></div>
-								<div className="md:col-span-2"><Input label="Previous Surgeries" name="previousSurgeries" type="text" value={profile.previousSurgeries} onChange={handleChange} placeholder="Appendectomy (2017)" /></div>
-								<div className="md:col-span-2">
-									<label className="mb-2 block text-sm font-medium text-text-secondary ml-1">Other Medical Information</label>
-									<textarea name="otherMedicalInfo" value={profile.otherMedicalInfo} onChange={handleChange} rows={registrationMode ? 2 : 4} className="w-full rounded-2xl border border-border bg-surface px-4 py-3.5 text-text-primary outline-none transition duration-200 hover:border-primary-300 focus:border-primary focus:ring-4 focus:ring-primary/10" placeholder="Any notes, preferences, or important medical information" />
-								</div>
-							</div>
-						</section>
-
-						<section className={`rounded-3xl border border-border bg-surface p-4 shadow-card sm:rounded-[2rem] sm:p-6 ${registrationMode && activeStep !== 3 ? 'hidden' : ''} ${registrationMode && activeStep === 3 ? 'flex min-h-0 flex-1 flex-col' : ''}`}>
-							<div className="mb-5 flex shrink-0 items-center justify-between gap-3">
-								<div className="flex items-center gap-3"><span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-primary-50 text-sm font-bold text-primary">04</span><h2 className="text-xl font-bold text-text-primary">Emergency Contact</h2></div>
-								<button type="button" onClick={addEmergencyContact} className="rounded-xl bg-primary-50 px-3 py-2 text-sm font-semibold text-primary hover:bg-primary-100">+ Add Contact</button>
-							</div>
-							<div className={`space-y-4 ${registrationMode && activeStep === 3 ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1' : ''}`}>
-								{profile.emergencyContacts.map((contact, index) => (
-									<div key={index} className="rounded-2xl border border-border bg-surface-muted p-4">
-										<div className="mb-3 flex items-center justify-between gap-2">
-											<p className="text-sm font-semibold text-text-primary">Contact {index + 1}</p>
-											{profile.emergencyContacts.length > 1 && <button type="button" onClick={() => removeEmergencyContact(index)} className="text-sm font-medium text-error hover:underline">Remove</button>}
-										</div>
-										<div className="grid gap-4 md:grid-cols-3">
-											<Input label="Name" type="text" value={contact.name} onChange={(event) => handleEmergencyChange(index, 'name', event.target.value)} placeholder="Jane Patient" />
-											<Input label="Relationship" type="text" value={contact.relationship} onChange={(event) => handleEmergencyChange(index, 'relationship', event.target.value)} placeholder="Mother" />
-											<Input label="Phone" type="tel" value={contact.phone} onChange={(event) => handleEmergencyChange(index, 'phone', event.target.value)} placeholder="+62 812 3456 7891" />
-										</div>
-									</div>
-								))}
-							</div>
-						</section>
-						{registrationMode && (
-							<div className="absolute inset-x-3 bottom-3 z-20 space-y-3 bg-background/95 pt-3 backdrop-blur sm:inset-x-6 sm:bottom-5 sm:space-y-4 sm:pt-4 lg:inset-x-8">
-								<div className="flex flex-row items-center justify-between gap-2 sm:gap-4">
-									<div className="min-w-0 max-w-[11rem] max-[380px]:max-w-none">
-										<button type="button" onClick={handleFillLater} className="whitespace-nowrap text-sm font-semibold text-primary transition hover:text-primary-800">Fill later</button>
-										<p className="mt-1 text-[11px] text-text-muted sm:text-xs">You can fill this later in Settings → Profile.</p>
-									</div>
-									<div className="flex shrink-0 items-center gap-2 sm:gap-3">
-										{activeStep > 0 && <button type="button" onClick={() => goToStep(activeStep - 1)} className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text-secondary transition hover:border-primary hover:text-primary sm:px-5 sm:py-3">Back</button>}
-										{activeStep < registrationSteps.length - 1 ? (
-											<button type="button" onClick={() => goToStep(activeStep + 1)} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 sm:px-6 sm:py-3">Continue</button>
-										) : (
-											<button type="submit" className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 sm:px-6 sm:py-3">{saved ? 'Saved' : 'Save profile'}</button>
-										)}
-									</div>
-								</div>
-							</div>
-						)}
-					</form>
-
-					<aside className={registrationMode ? 'hidden' : 'space-y-6'}>
-						<div className="rounded-[2rem] border border-border bg-surface p-5 shadow-card sm:p-6">
-							<div className="mb-4 flex items-center justify-between"><h3 className="text-lg font-bold text-text-primary">Patient Snapshot</h3><span className="rounded-full bg-success-light px-2.5 py-1 text-xs font-semibold text-success">Active</span></div>
-							<div className="flex items-center gap-4 border-b border-border pb-4">
-								<div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-100 to-primary-200 text-lg font-bold text-primary">{initials}</div>
-								<div><p className="text-xl font-bold text-text-primary">{profile.firstName || 'Patient'} {profile.lastName}</p><p className="text-sm text-text-secondary">Patient ID: PAT-001</p></div>
-							</div>
-							<div className="mt-4 grid gap-3 sm:grid-cols-3 xl:grid-cols-1">
-								<div className="rounded-2xl bg-primary-50 p-3"><p className="text-xs uppercase tracking-wide text-text-muted">Blood Type</p><p className="mt-1 text-lg font-bold text-primary">{profile.bloodType || '—'}</p></div>
-								<div className="rounded-2xl bg-surface-muted p-3"><p className="text-xs uppercase tracking-wide text-text-muted">Height</p><p className="mt-1 text-lg font-bold text-text-primary">{profile.height || '—'}</p></div>
-								<div className="rounded-2xl bg-surface-muted p-3"><p className="text-xs uppercase tracking-wide text-text-muted">Weight</p><p className="mt-1 text-lg font-bold text-text-primary">{profile.weight || '—'}</p></div>
-							</div>
-						</div>
-						<div className="rounded-[2rem] border border-border bg-surface p-5 shadow-card sm:p-6">
-							<div className="mb-4 flex items-center justify-between"><h3 className="text-lg font-bold text-text-primary">Profile Photo</h3><span className="text-xs font-medium text-text-muted">Optional</span></div>
-							<label className="relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-[1.5rem] border-2 border-dashed border-primary-200 bg-primary-50 p-4 text-center transition hover:border-primary hover:bg-primary-100/40">
-								<div className="mb-3 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-surface text-2xl text-primary shadow-sm" style={photoPreview ? { backgroundImage: `url(${photoPreview})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}>{!photoPreview && <span>+</span>}</div>
-								<span className="text-sm font-semibold text-primary">Upload Photo</span>
-								<span className="mt-1 text-xs text-text-muted">{photoName}</span>
-								<input type="file" accept="image/*" onChange={handlePhotoUpload} className="absolute inset-0 cursor-pointer opacity-0" />
-							</label>
-						</div>
-						{saved && <div className="rounded-[1.5rem] border border-success/20 bg-success-light p-4 text-sm font-medium text-success shadow-sm">{registrationMode ? 'Your health profile has been saved.' : 'Your profile has been updated successfully.'}</div>}
-					</aside>
-				</div>
-			</div>
-		</div>
-	);
+        <div className="flex justify-end">
+          <Button type="submit" size="md" loading={isSaving}>
+            Save changes
+          </Button>
+        </div>
+      </form>
+    </DashboardLayout>
+  );
 }

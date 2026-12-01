@@ -40,6 +40,11 @@ jobs:
       - name: Build
         run: npm run build
 
+      # GitHub Pages has no SPA rewrites: serve the app shell for unknown paths
+      # so refreshing /aidocare-app/login (or any deep link) loads the app instead of a 404 page.
+      - name: Add SPA fallback for GitHub Pages
+        run: cp dist/index.html dist/404.html
+
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 
