@@ -1,272 +1,76 @@
-# Aido Care — Frontend
+# Aido Care — Web Application Frontend
 
-> A modern healthcare platform designed to connect patients and doctors through a simple, accessible, and user-friendly digital healthcare experience.
+A modern, responsive healthcare consultation and management web application built for patients and doctors, featuring real backend full-stack integration for appointments, doctor directory, and clinical records.
 
-Aido Care is a healthcare application that provides patients with access to doctors, appointments, health information, medical records, and notifications. It also provides doctors with tools to manage schedules, patients, medical records, and prescriptions.
-
----
-
-## Table of Contents
-
-- [Overview](#overview)
-- [Problem](#problem)
-- [Solution](#solution)
-- [Objectives](#objectives)
-- [Key Features](#key-features)
-- [User Roles](#user-roles)
-- [Patient Experience](#patient-experience)
-- [Doctor Experience](#doctor-experience)
-- [UI/UX Design](#uiux-design)
-- [Technology Stack](#technology-stack)
-- [Project Structure](#project-structure)
-- [Application Flow](#application-flow)
-- [API Integration](#api-integration)
-- [Authentication](#authentication)
-- [Testing Accounts](#testing-accounts)
-- [Responsive Design](#responsive-design)
-- [Installation](#installation)
-- [Environment Variables](#environment-variables)
-- [Development](#development)
-- [Testing](#testing)
-- [Deployment](#deployment)
-- [Project Status](#project-status)
-- [Team Contribution](#team-contribution)
-- [Future Development](#future-development)
-- [License](#license)
+- **Live Frontend:** [https://calvinapriliohariyanto.github.io/aidocare-app/](https://calvinapriliohariyanto.github.io/aidocare-app/)
+- **Repository:** [https://github.com/CalvinAprilioHariyanto/aidocare-app](https://github.com/CalvinAprilioHariyanto/aidocare-app)
 
 ---
 
-# Overview
+## 👥 Team Members
 
-Aido Care is a digital healthcare platform built to simplify interactions between patients and healthcare providers.
-
-The application provides separate experiences for:
-
-- Patients
-- Doctors
-
-Patients can discover doctors, manage appointments, access their health information, and view medical records.
-
-Doctors can manage their schedules, patients, medical records, prescriptions, and account information.
-
-The frontend focuses on creating a clean, professional, accessible, and responsive healthcare experience.
+- **Calvin Aprilio Hariyanto** (`calvinuphstudent@gmail.com`)
+- **SirImro / Glenn** (`rawglennvids@gmail.com`)
+- **Euro William Wijaya** (`eurowijaya123@gmail.com`)
 
 ---
 
-# Problem
+## 🛠️ Technology Stack
 
-Traditional healthcare interactions can involve several disconnected processes:
-
-- Finding the right doctor
-- Managing appointments
-- Keeping track of medical information
-- Accessing medical records
-- Managing doctor schedules
-- Communicating important healthcare updates
-
-These processes can become difficult to manage when information is spread across different systems.
-
-Aido Care addresses these problems by bringing the main healthcare interactions into a centralized digital platform.
+- **Framework / Runtime:** React 19, Vite 8
+- **Styling:** Tailwind CSS v4
+- **Routing:** React Router v7
+- **Language:** JavaScript (ES modules)
+- **Quality & Linting:** ESLint 10
 
 ---
 
-# Solution
+## 🚀 Key Features & Full-Stack Integration
 
-Aido Care provides a centralized healthcare experience for both patients and doctors.
-
-### For Patients
-
-- Doctor discovery
-- Doctor profiles
-- Appointment booking
-- Appointment history
-- Appointment management
-- Health profile
-- Medical records
-- Notifications
-- Account management
-
-### For Doctors
-
-- Doctor dashboard
-- Schedule management
-- Patient management
-- Patient details
-- Medical records
-- Prescription management
-- Analytics
-- Notifications
-- Account management
+- **Authentication & Roles:** JWT authentication with role-based routing (`/patient` and `/doctor`), auto-attaching bearer tokens to API requests.
+- **Doctor Directory (`/patient/find-doctor` & `/patient/doctors/:id`):** Connected to backend `GET /api/doctors` and `GET /api/doctors/:id`, displaying real doctor profiles, specialties, bios, and computed working slot availability with loading, empty, and error states.
+- **Appointments (`/patient/appointments` & `/patient/appointments/book`):** Fully integrated with backend `POST /api/appointments`, `GET /api/appointments`, `GET /api/appointments/:id`, and `PATCH /api/appointments/:id`. Backed by PostgreSQL transactions with concurrency/conflict prevention, past date rejection, cancellation, and rescheduling.
+- **Doctor Working Schedule (`/doctor/schedule`):** Connected to `GET /api/doctor/schedules` and `GET /api/appointments`, displaying registered weekly working hours and scheduled consultations in real time.
+- **Medical Records & Prescriptions (`/doctor/patients/:id` & `/doctor/records`):** Connected to `GET /api/patients/:id/records`, `POST /api/patients/:id/records`, and `PATCH /api/patients/:id/records/:recordId`, persisting clinical records, diagnoses, and prescriptions directly into PostgreSQL.
+- **Doctor Account & Patient Health Profile:** Settings pages connected to `/api/doctor/account` and `/api/patient/profile`.
 
 ---
 
-# Objectives
+## ⚙️ Prerequisites & Setup
 
-The main objectives of the Aido Care frontend are:
+### Prerequisites
+- Node.js (v18 or higher recommended)
+- npm (v9 or higher)
 
-1. Provide a simple healthcare experience for patients.
-2. Provide doctors with an efficient workspace.
-3. Make important healthcare information easy to access.
-4. Reduce unnecessary navigation and interaction complexity.
-5. Maintain a consistent visual language across the application.
-6. Provide responsive experiences across different screen sizes.
-7. Integrate securely with the Aido Care backend API.
-8. Provide clear navigation and role-based experiences for patients and doctors.
+### Installation
+```bash
+git clone https://github.com/CalvinAprilioHariyanto/aidocare-app.git
+cd aidocare-app
+npm install
+```
 
----
+### Environment Configuration
+Create a `.env` file in the root directory based on `.env.example`:
+```env
+# Point to local backend during development
+VITE_API_URL=http://localhost:3000
 
-# Key Features
-
-## Authentication
-
-- Patient registration
-- Patient login
-- Doctor login
-- JWT authentication
-- Protected routes
-- Role-based navigation
-- Logout
-- Persistent authentication state
-- Authenticated user information
+# Or point to production Railway backend:
+# VITE_API_URL=https://aidocare-backend-production.up.railway.app
+```
 
 ---
 
-# Patient Portal
+## 📜 Available Scripts
 
-## Dashboard
-
-The patient dashboard provides an overview of the patient's healthcare activity.
-
-Features include:
-
-- Welcome section
-- Upcoming appointment
-- Appointment overview
-- Health profile summary
-- Medical records overview
-- Notifications
-- Quick actions
+- `npm run dev`: Starts the local development server at `http://localhost:5173`.
+- `npm run build`: Bundles the application for production inside the `dist/` folder.
+- `npm run preview`: Previews the production build locally.
+- `npm run lint`: Runs ESLint to check for code style and syntax issues across all source files.
 
 ---
 
-## Find Doctor
+## 🌐 Deployment
 
-Patients can discover available doctors.
-
-Features include:
-
-- Doctor list
-- Doctor search
-- Specialty filtering
-- Doctor information
-- Doctor availability
-
----
-
-## Doctor Detail
-
-Patients can view detailed information about a doctor.
-
-Information includes:
-
-- Doctor name
-- Specialty
-- Professional information
-- Availability
-- Consultation information
-
-Actions include:
-
-- Book appointment
-
----
-
-## Appointment Management
-
-Patients can manage their appointments.
-
-Supported actions include:
-
-- Create appointment
-- View appointments
-- View appointment details
-- Reschedule appointment
-- Cancel appointment
-
-Appointment states include:
-
-- Pending
-- Confirmed
-- Completed
-- Cancelled
-
----
-
-## Health Profile
-
-Patients can view and manage their health information.
-
-Information may include:
-
-- Personal information
-- Blood type
-- Allergies
-- Medical conditions
-- Current medications
-- Emergency information
-
----
-
-## Medical Records
-
-Patients can access their medical history.
-
-Information may include:
-
-- Consultation date
-- Doctor
-- Diagnosis
-- Medical notes
-- Prescription information
-
----
-
-## Notifications
-
-Patients can view important healthcare notifications.
-
-Examples include:
-
-- Appointment reminders
-- Appointment updates
-- Medical record updates
-- System notifications
-
----
-
-# Doctor Portal
-
-Doctors have a dedicated portal optimized for healthcare management.
-
----
-
-## Doctor Dashboard
-
-The dashboard provides a high-level overview of the doctor's activities.
-
-Dashboard information includes:
-
-- Today's appointments
-- Completed appointments
-- Pending appointments
-- Appointments requiring attention
-- Recent activity
-- Upcoming appointments
-
-Example dashboard statistics:
-
-```text
-Appointments          4
-Completed             1
-Pending               1
-Requires Attention    2
+The frontend is deployed to GitHub Pages with the base URL `/aidocare-app/`.
+Production builds are generated via Vite and pushed to the `gh-pages` deployment target.
