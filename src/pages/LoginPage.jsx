@@ -1,34 +1,20 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { EnvelopeSimple, Stethoscope, User, WarningCircle, Info } from '@phosphor-icons/react';
 import { useAuth } from '../context/AuthContext';
-import { AuthAccountSwitcher } from '../components/auth/AuthAccountSwitcher';
 import { AuthLayout } from '../components/auth/AuthLayout';
-import { AuthVisualPanel } from '../components/auth/AuthVisualPanel';
+import { AuthPhotoPanel } from '../components/auth/AuthPhotoPanel';
+import { QueueTicket } from '../components/auth/QueueTicket';
 import { Button } from '../components/ui/Button';
 import { Checkbox } from '../components/ui/Checkbox';
 import { Input } from '../components/ui/Input';
 import { PasswordInput } from '../components/ui/PasswordInput';
-import loginDoctorImage from '../assets/images/Doctor1.png';
+import loginPhoto from '../assets/images/auth/login-doctor.jpg';
 
-const dosesIcon = (
-  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="m14 4 6 6M12 6l6 6M5 19l8-8m-6 10-3-3 8-8 3 3-8 8Zm11-15 2-2m1 7 2 1M13 2v2" />
-  </svg>
-);
-
-const accuracyIcon = (
-  <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" aria-hidden="true">
-    <rect x="2" y="2" width="16" height="16" rx="3" fill="currentColor" />
-    <path d="m5.5 10 3 3 6-6" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
-const emailIcon = (
-  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-    <rect x="3" y="5" width="18" height="14" rx="2" />
-    <path d="m4 7 8 6 8-6" />
-  </svg>
-);
+const demoAccounts = [
+  { role: 'Patient', icon: User, email: 'sarah.wijaya@test.com', password: 'SarahTest123!' },
+  { role: 'Doctor', icon: Stethoscope, email: 'doctor.one@example.test', password: 'DoctorTest123!' },
+];
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -53,7 +39,7 @@ export function LoginPage() {
     const password = formData.password;
 
     if (!email || !password) {
-      setError('Please enter both email and password.');
+      setError('Enter your email and password to log in.');
       return;
     }
 
@@ -73,38 +59,42 @@ export function LoginPage() {
     }
   }
 
+  function fillDemoAccount(account) {
+    setFormData({ email: account.email, password: account.password });
+    setError('');
+  }
+
   return (
-    <AuthLayout compact topAlignForm
+    <AuthLayout
+      switchPrompt="New to Aido Care?"
+      switchLabel="Create an account"
+      switchTo="/register"
       visualPanel={(
-        <AuthVisualPanel
-          title="Your Health, Our Care — Made Simple"
-          titleColor="text-green-700"
-          description="Access your healthcare journey with ease."
-          image={loginDoctorImage}
-          imageAlt="A doctor ready to care for patients"
-          imageBackdrop
-          imageCallouts={[
-            { label: '5.7 Million doses insured!', icon: dosesIcon, position: 'bottom-left' },
-            { label: '98% Accurate', icon: accuracyIcon, position: 'middle-right' },
-          ]}
+        <AuthPhotoPanel
+          image={loginPhoto}
+          imageAlt="A smiling doctor in a white coat standing outside a clinic"
+          imagePosition="50% 20%"
+          title="Know your place in line before you leave home."
+          description="Book a visit, follow your queue number live, and keep your records in one place."
+          overlay={<QueueTicket />}
         />
       )}
     >
-      <AuthAccountSwitcher activePage="login" />
+      <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-text-primary">
+        Log in to Aido Care
+      </h1>
+      <p className="mt-2 text-[15px] text-text-muted">
+        See your appointments, queue number, and medical records.
+      </p>
 
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-text-primary">Welcome back</h1>
-        <p className="mt-2 text-sm text-text-secondary">Continue your care journey.</p>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5" noValidate>
         <Input
           label="Email"
           name="email"
           type="email"
           autoComplete="email"
           placeholder="name@example.com"
-          icon={emailIcon}
+          icon={<EnvelopeSimple size={18} aria-hidden="true" />}
           value={formData.email}
           onChange={handleChange}
           required
@@ -113,7 +103,7 @@ export function LoginPage() {
           label="Password"
           name="password"
           autoComplete="current-password"
-          placeholder="Enter your password"
+          placeholder="Your password"
           value={formData.password}
           onChange={handleChange}
           required
@@ -123,60 +113,59 @@ export function LoginPage() {
           <Checkbox
             checked={rememberMe}
             onChange={(event) => setRememberMe(event.target.checked)}
-            label="Remember me"
+            label="Keep me logged in"
           />
           <button
             type="button"
-            onClick={() => setNotice('Password reset is not available in this demo yet.')}
-            className="shrink-0 text-sm font-medium text-text-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            onClick={() => setNotice('Password reset isn’t available yet. Contact your clinic to reset it.')}
+            className="shrink-0 rounded-md text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            Reset Password
+            Forgot password?
           </button>
         </div>
 
-        <div className="rounded-xl border border-border bg-surface-muted/60 p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Test Accounts</span>
-            <span className="text-[11px] text-text-muted">Click to fill</span>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setFormData({ email: 'sarah.wijaya@test.com', password: 'SarahTest123!' });
-                setError('');
-              }}
-              className="flex flex-col items-start rounded-lg border border-border bg-surface p-2 text-left transition-colors hover:border-primary hover:bg-primary-50/50"
-            >
-              <span className="text-xs font-semibold text-text-primary">Patient</span>
-              <span className="text-[11px] text-text-muted truncate w-full">sarah.wijaya@test.com</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setFormData({ email: 'doctor.one@example.test', password: 'DoctorTest123!' });
-                setError('');
-              }}
-              className="flex flex-col items-start rounded-lg border border-border bg-surface p-2 text-left transition-colors hover:border-primary hover:bg-primary-50/50"
-            >
-              <span className="text-xs font-semibold text-text-primary">Doctor</span>
-              <span className="text-[11px] text-text-muted truncate w-full">doctor.one@example.test</span>
-            </button>
-          </div>
-        </div>
+        {error && (
+          <p role="alert" className="flex items-start gap-2 rounded-xl bg-error-light px-3.5 py-3 text-sm text-error">
+            <WarningCircle size={18} weight="fill" className="mt-px shrink-0" aria-hidden="true" />
+            {error}
+          </p>
+        )}
+        {notice && !error && (
+          <p role="status" className="flex items-start gap-2 rounded-xl bg-surface-mint px-3.5 py-3 text-sm text-primary-800">
+            <Info size={18} weight="fill" className="mt-px shrink-0" aria-hidden="true" />
+            {notice}
+          </p>
+        )}
 
-        {error && <p role="alert" className="text-sm font-medium text-error">{error}</p>}
-        {notice && <p role="status" className="text-sm text-text-muted">{notice}</p>}
-
-        <Button type="submit" className="w-full" disabled={isSubmitting}>
-          {isSubmitting ? 'Logging in...' : 'Log in'}
+        <Button type="submit" className="w-full" loading={isSubmitting}>
+          {isSubmitting ? 'Logging in' : 'Log in'}
         </Button>
       </form>
 
-      <p className="mt-5 text-center text-sm text-text-muted">
-        Didn&apos;t have an account yet?{' '}
-        <Link to="/register" className="font-semibold text-primary hover:underline">Register</Link>
-      </p>
+      <div className="mt-8 border-t border-border pt-6">
+        <p className="text-sm text-text-muted">Trying the demo? Fill in a test account:</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {demoAccounts.map((account) => {
+            const Icon = account.icon;
+            return (
+              <button
+                key={account.role}
+                type="button"
+                onClick={() => fillDemoAccount(account)}
+                className="flex items-center gap-2.5 rounded-xl border border-border px-3 py-2.5 text-left transition-colors hover:border-primary-300 hover:bg-surface-mint focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary">
+                  <Icon size={16} weight="bold" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-text-primary">{account.role}</span>
+                  <span className="block truncate text-xs text-text-muted">{account.email}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </AuthLayout>
   );
 }

@@ -7,9 +7,12 @@ import { ToastContainer } from './components/ui/Toast'
 import './styles/index.css'
 import App from './App.jsx'
 
+// Keep router paths in sync with Vite's `base` (e.g. '/aidocare-app/' on GitHub Pages, '/' elsewhere).
+const routerBasename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={routerBasename}>
       <AuthProvider>
         <AppointmentProvider>
           <App />

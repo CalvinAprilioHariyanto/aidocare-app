@@ -1,41 +1,28 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { Check, Circle, EnvelopeSimple, Phone, WarningCircle } from '@phosphor-icons/react';
 import { useAuth } from '../context/AuthContext';
-import { AuthAccountSwitcher } from '../components/auth/AuthAccountSwitcher';
 import { AuthLayout } from '../components/auth/AuthLayout';
-import { AuthVisualPanel } from '../components/auth/AuthVisualPanel';
+import { AuthPhotoPanel } from '../components/auth/AuthPhotoPanel';
 import { Button } from '../components/ui/Button';
 import { Checkbox } from '../components/ui/Checkbox';
 import { Input } from '../components/ui/Input';
 import { PasswordInput } from '../components/ui/PasswordInput';
-import slide1 from '../assets/images/slide1.jpg';
-import slide2 from '../assets/images/slide2.jpg';
-import slide3 from '../assets/images/slide3.jpg';
-import slide4 from '../assets/images/slide4.jpg';
-import slide5 from '../assets/images/slide5.jpg';
+import registerPhoto from '../assets/images/auth/register-consult.jpg';
 
-const registerSlideImages = [slide1, slide2, slide3, slide4, slide5];
+// Mirrors the backend rules in aido-care-backend/src/authService.js
+const passwordRules = [
+  { label: 'At least 8 characters', test: (value) => value.length >= 8 },
+  { label: 'An uppercase letter', test: (value) => /[A-Z]/.test(value) },
+  { label: 'A lowercase letter', test: (value) => /[a-z]/.test(value) },
+  { label: 'A number', test: (value) => /[0-9]/.test(value) },
+];
 
-
-const personIcon = (
-  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-    <circle cx="12" cy="8" r="4" />
-    <path d="M4 21a8 8 0 0 1 16 0H4Z" />
-  </svg>
-);
-
-const emailIcon = (
-  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-    <rect x="3" y="5" width="18" height="14" rx="2" />
-    <path d="m4 7 8 6 8-6" />
-  </svg>
-);
-
-const phoneIcon = (
-  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-    <path d="M6.6 2.8 9.4 2a1.6 1.6 0 0 1 1.9.9l1.3 3.1a1.6 1.6 0 0 1-.4 1.8l-1.7 1.4a14.7 14.7 0 0 0 4.3 4.3l1.4-1.7a1.6 1.6 0 0 1 1.8-.4l3.1 1.3a1.6 1.6 0 0 1 .9 1.9l-.8 2.8a2.2 2.2 0 0 1-2.2 1.6A17.2 17.2 0 0 1 4.9 7.3a2.2 2.2 0 0 1 1.7-4.5Z" />
-  </svg>
-);
+const bookingSteps = [
+  'Choose a specialist that fits your symptoms',
+  'Pick a time that works for you',
+  'Get your queue number before you arrive',
+];
 
 export function RegisterPage() {
   const { register } = useAuth();
@@ -52,6 +39,10 @@ export function RegisterPage() {
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const passwordChecks = passwordRules.map((rule) => ({ ...rule, met: rule.test(formData.password) }));
+  const passwordIsValid = passwordChecks.every((rule) => rule.met);
+  const confirmMismatch = formData.confirmPassword.length > 0 && formData.confirmPassword !== formData.password;
+
   function handleChange(event) {
     const { name, value } = event.target;
     const nextValue = name === 'phone' ? value.replace(/\D/g, '').slice(0, 15) : value;
@@ -60,7 +51,13 @@ export function RegisterPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (isSubmitting) return;
     setError('');
+
+    if (!formData.firstName.trim() || !formData.lastName.trim() || !formData.email.trim()) {
+      setError('Fill in your name and email to continue.');
+      return;
+    }
 
     const phone = formData.phone;
     if (!/^\d{7,15}$/.test(phone)) {
@@ -68,13 +65,18 @@ export function RegisterPage() {
       return;
     }
 
+    if (!passwordIsValid) {
+      setError('Your password doesn’t meet all the requirements yet.');
+      return;
+    }
+
     if (formData.password !== formData.confirmPassword) {
-      setError('Your passwords do not match.');
+      setError('The two passwords don’t match.');
       return;
     }
 
     if (!acceptedTerms) {
-      setError('Please agree to the Terms of Use and Privacy Policy.');
+      setError('Agree to the Terms of Use and Privacy Policy to create your account.');
       return;
     }
 
@@ -94,120 +96,145 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthLayout compact topAlignForm
+    <AuthLayout
+      switchPrompt="Already have an account?"
+      switchLabel="Log in"
+      switchTo="/login"
       visualPanel={(
-        <AuthVisualPanel
-          title="Find the Right Care, Faster"
-          description="Not sure which specialist to see? Get guided to the right care based on your needs."
-          images={registerSlideImages}
-          specialties={['General Doctor', 'Cardiology', 'Dermatology', 'Dentist', 'Pediatricians']}
-          autoSlide={true}
-          autoSlideInterval={3500}
-        />
+        <AuthPhotoPanel
+          image={registerPhoto}
+          imageAlt="A doctor listening to a patient during a consultation"
+          imagePosition="30% 50%"
+          title="Your next visit, without the waiting room guesswork."
+        >
+          <ol className="flex max-w-md flex-col gap-3">
+            {bookingSteps.map((step, index) => (
+              <li key={step} className="flex items-center gap-3 text-[15px] text-white/90">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/30 text-xs font-semibold text-white">
+                  {index + 1}
+                </span>
+                {step}
+              </li>
+            ))}
+          </ol>
+        </AuthPhotoPanel>
       )}
     >
-      <AuthAccountSwitcher activePage="register" />
+      <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-text-primary">
+        Create your account
+      </h1>
+      <p className="mt-2 text-[15px] text-text-muted">
+        It takes a minute. You’ll add your health details next.
+      </p>
 
-      <div className="register-heading mb-5">
-        <h1 className="text-2xl font-bold text-text-primary">Create Your Account</h1>
-        <p className="mt-1 text-sm text-text-secondary">Start your smarter healthcare journey with Aido Care</p>
-      </div>
-
-      <form onSubmit={handleSubmit} className="register-form flex flex-col gap-4">
-        <div className="register-fields grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5" noValidate>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <Input
-            label="First Name"
+            label="First name"
             name="firstName"
             autoComplete="given-name"
-            placeholder="e.g. John"
-            icon={personIcon}
+            placeholder="Sarah"
             value={formData.firstName}
             onChange={handleChange}
             required
           />
           <Input
-            label="Last Name"
+            label="Last name"
             name="lastName"
             autoComplete="family-name"
-            placeholder="e.g. Doe"
-            icon={personIcon}
+            placeholder="Wijaya"
             value={formData.lastName}
             onChange={handleChange}
             required
           />
-          <Input
-            label="Email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            placeholder="example@gmail.com"
-            icon={emailIcon}
-            value={formData.email}
-            onChange={handleChange}
-            required
-          />
-          <Input
-            label="Phone Number"
-            name="phone"
-            type="tel"
-            autoComplete="tel"
-            inputMode="numeric"
-            pattern="[0-9]{7,15}"
-            minLength={7}
-            maxLength={15}
-            placeholder="089532632332"
-            icon={phoneIcon}
-            value={formData.phone}
-            onChange={handleChange}
-            required
-          />
+        </div>
+
+        <Input
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          placeholder="name@example.com"
+          icon={<EnvelopeSimple size={18} aria-hidden="true" />}
+          value={formData.email}
+          onChange={handleChange}
+          required
+        />
+        <Input
+          label="Phone number"
+          name="phone"
+          type="tel"
+          autoComplete="tel"
+          inputMode="numeric"
+          maxLength={15}
+          placeholder="081234567890"
+          helperText="Digits only. Your clinic uses this to contact you about visits."
+          icon={<Phone size={18} aria-hidden="true" />}
+          value={formData.phone}
+          onChange={handleChange}
+          required
+        />
+
+        <div>
           <PasswordInput
             label="Password"
             name="password"
             autoComplete="new-password"
-            placeholder="Min. 8 chars (A-Z, 0-9, symbol)"
-            minLength={8}
+            placeholder="Create a password"
             value={formData.password}
             onChange={handleChange}
-            className="register-field sm:col-span-2"
+            aria-describedby="password-rules"
             required
           />
-          <PasswordInput
-            label="Confirm password"
-            name="confirmPassword"
-            autoComplete="new-password"
-            placeholder="********"
-            minLength={8}
-            value={formData.confirmPassword}
-            onChange={handleChange}
-            className="register-field sm:col-span-2"
-            required
-          />
+          <ul id="password-rules" className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1.5" aria-label="Password requirements">
+            {passwordChecks.map((rule) => (
+              <li
+                key={rule.label}
+                className={`flex items-center gap-1.5 text-xs transition-colors ${rule.met ? 'text-primary-700' : 'text-text-muted'}`}
+              >
+                {rule.met
+                  ? <Check size={14} weight="bold" aria-hidden="true" />
+                  : <Circle size={14} aria-hidden="true" />}
+                {rule.label}
+                <span className="sr-only">{rule.met ? '(done)' : '(missing)'}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
+        <PasswordInput
+          label="Confirm password"
+          name="confirmPassword"
+          autoComplete="new-password"
+          placeholder="Type it again"
+          value={formData.confirmPassword}
+          onChange={handleChange}
+          error={confirmMismatch ? 'Passwords don’t match yet.' : undefined}
+          required
+        />
+
         <Checkbox
-          className="register-terms"
           checked={acceptedTerms}
           onChange={(event) => setAcceptedTerms(event.target.checked)}
           label={(
             <>
-              I agree to the handling of personal information.{' '}
-              <span className="font-medium text-primary">Terms of Use</span>
+              I agree to the <span className="font-medium text-text-primary">Terms of Use</span> and{' '}
+              <span className="font-medium text-text-primary">Privacy Policy</span>, including how my health data is handled.
             </>
           )}
         />
 
-        {error && <p role="alert" className="text-sm font-medium text-error">{error}</p>}
+        {error && (
+          <p role="alert" className="flex items-start gap-2 rounded-xl bg-error-light px-3.5 py-3 text-sm text-error">
+            <WarningCircle size={18} weight="fill" className="mt-px shrink-0" aria-hidden="true" />
+            {error}
+          </p>
+        )}
 
-        <Button type="submit" className="register-submit w-full" disabled={isSubmitting}>
-          {isSubmitting ? 'Creating account...' : 'Register'}
+        <Button type="submit" className="w-full" loading={isSubmitting}>
+          {isSubmitting ? 'Creating your account' : 'Create account'}
         </Button>
       </form>
-
-      <p className="mt-5 text-center text-sm text-text-muted">
-        Already have an account?{' '}
-        <Link to="/login" className="font-semibold text-primary hover:underline">Log in</Link>
-      </p>
     </AuthLayout>
   );
 }

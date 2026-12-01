@@ -1,45 +1,28 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
+import { CheckCircle, Stethoscope, WarningCircle } from '@phosphor-icons/react';
 import { DashboardLayout } from '../components/dashboard/DashboardLayout';
-import { consultationTypes } from '../data/doctors';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Panel } from '../components/ui/Panel';
+import { Avatar } from '../components/ui/Avatar';
+import { BackLink } from '../components/ui/BackLink';
+import { Button } from '../components/ui/Button';
+import { EmptyState } from '../components/ui/EmptyState';
+import { buttonClass } from '../components/ui/buttonClass';
+import { consultationTypes } from '../data/consultationTypes';
 import { getDoctor } from '../services/doctorService';
 import { useAppointments } from '../context/AppointmentContext';
+import { VisitIntakeFlow } from '../components/intake/VisitIntakeFlow';
+import { ChatAttachCard } from '../components/intake/ChatAttachCard';
+import { readChatHandoff } from '../utils/chatHandoff';
 
-const STEPS = ['Date & Time', 'Consultation Type', 'Review', 'Confirmed'];
-
-function StepIndicator({ current }) {
-  return (
-    <div className="flex items-center gap-2">
-      {STEPS.slice(0, 3).map((label, i) => (
-        <div key={label} className="flex items-center gap-2">
-          <div className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-colors ${i < current ? 'bg-success text-white' : i === current ? 'bg-primary text-white' : 'bg-surface-muted text-text-muted'}`}>
-            {i < current ? (
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-            ) : (
-              i + 1
-            )}
-          </div>
-          <span className={`hidden text-xs font-medium sm:inline ${i === current ? 'text-text-primary' : 'text-text-muted'}`}>{label}</span>
-          {i < 2 && <div className={`hidden h-px w-6 sm:block ${i < current ? 'bg-success' : 'bg-border'}`} />}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function formatDate(dateStr) {
-  return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
+function formatLongDate(dateStr) {
+  return new Date(`${dateStr}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 }
 
 function formatTime(time) {
   const [h, m] = time.split(':').map(Number);
-  const suffix = h >= 12 ? 'PM' : 'AM';
-  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${suffix}`;
+  return `${String(h).padStart(2, '0')}.${String(m).padStart(2, '0')}`;
 }
 
 function getAvailableDates(doctor, count = 14) {
@@ -51,15 +34,40 @@ function getAvailableDates(doctor, count = 14) {
     const d = new Date(today);
     d.setDate(today.getDate() + i);
     const dayOfWeek = d.getDay();
-    if (availability[dayOfWeek] && availability[dayOfWeek].length > 0) {
-      const y = d.getFullYear();
-      const mo = String(d.getMonth() + 1).padStart(2, '0');
-      const da = String(d.getDate()).padStart(2, '0');
-      dates.push({ date: `${y}-${mo}-${da}`, dayOfWeek, label: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) });
+    if (availability[dayOfWeek]?.length > 0) {
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      dates.push({
+        date: iso,
+        dayOfWeek,
+        weekday: d.toLocaleDateString('en-US', { weekday: 'short' }),
+        day: d.getDate(),
+        month: d.toLocaleDateString('en-US', { month: 'short' }),
+      });
     }
   }
   return dates;
 }
+
+function SectionTitle({ number, title, done }) {
+  return (
+    <h2 className="flex items-center gap-3 text-base font-semibold text-text-primary">
+      <span
+        className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold ${
+          done ? 'bg-primary text-white' : 'border border-border text-text-muted'
+        }`}
+        aria-hidden="true"
+      >
+        {number}
+      </span>
+      {title}
+    </h2>
+  );
+}
+
+const optionClass = (active) =>
+  `rounded-xl border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+    active ? 'border-primary bg-surface-mint text-primary-800 ring-1 ring-primary' : 'border-border bg-surface text-text-primary hover:border-primary-300'
+  }`;
 
 export function BookAppointmentPage() {
   const [params] = useSearchParams();
@@ -69,13 +77,13 @@ export function BookAppointmentPage() {
   const [doctor, setDoctor] = useState(null);
   const [loadingDoctor, setLoadingDoctor] = useState(Boolean(doctorId));
 
-  const [step, setStep] = useState(0);
   const [selectedDate, setSelectedDate] = useState(null);
   const [selectedTime, setSelectedTime] = useState('');
-  const [selectedType, setSelectedType] = useState('');
+  const [selectedType, setSelectedType] = useState('general');
   const [confirmedAppointment, setConfirmedAppointment] = useState(null);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [chatHandoff] = useState(() => readChatHandoff());
 
   useEffect(() => {
     let active = true;
@@ -101,19 +109,13 @@ export function BookAppointmentPage() {
 
   const timeSlots = useMemo(() => {
     if (!doctor || !selectedDate) return [];
-    return (doctor.availability && doctor.availability[selectedDate.dayOfWeek]) || [];
+    return doctor.availability?.[selectedDate.dayOfWeek] || [];
   }, [doctor, selectedDate]);
 
   if (loadingDoctor) {
     return (
       <DashboardLayout>
-        <div className="flex flex-col items-center justify-center py-24 text-center">
-          <svg className="h-8 w-8 animate-spin text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
-            <path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round" />
-          </svg>
-          <p className="mt-3 text-sm font-medium text-text-primary">Loading doctor details…</p>
-        </div>
+        <div className="h-96 animate-pulse rounded-2xl bg-surface-muted motion-reduce:animate-none" aria-label="Loading booking form" />
       </DashboardLayout>
     );
   }
@@ -121,31 +123,39 @@ export function BookAppointmentPage() {
   if (!doctor) {
     return (
       <DashboardLayout>
-        <div className="flex flex-col items-center justify-center py-24 text-center">
-          <p className="text-lg font-semibold text-text-primary">No doctor selected</p>
-          <Link to="/patient/find-doctor" className="mt-4 text-sm font-medium text-primary hover:underline">← Find a doctor</Link>
+        <div className="rounded-2xl border border-border bg-surface">
+          <EmptyState
+            icon={Stethoscope}
+            title="Choose a doctor first"
+            description="Booking starts from a doctor’s profile."
+            action={<Link to="/patient/find-doctor" className={buttonClass({ size: 'sm' })}>Find a doctor</Link>}
+          />
         </div>
       </DashboardLayout>
     );
   }
 
+  const doctorName = `dr. ${doctor.firstName} ${doctor.lastName}`;
+  const typeLabel = consultationTypes.find((t) => t.id === selectedType)?.label;
+  const fee = typeof doctor.consultationFee === 'number' ? `Rp${doctor.consultationFee.toLocaleString('id-ID')}` : null;
+  const canConfirm = Boolean(selectedDate && selectedTime && selectedType);
+
   async function handleConfirm() {
-    if (isSubmitting) return;
+    if (isSubmitting || !canConfirm) return;
     setIsSubmitting(true);
     setError('');
 
     try {
       const apt = await bookAppointment({
         doctorId: doctor.id,
-        doctorName: `Dr. ${doctor.firstName} ${doctor.lastName}`,
+        doctorName,
         specialty: doctor.specialty,
         date: selectedDate.date,
         time: selectedTime,
-        consultationType: consultationTypes.find((t) => t.id === selectedType)?.label || selectedType,
+        consultationType: typeLabel,
         location: doctor.location,
       });
       setConfirmedAppointment(apt);
-      setStep(3);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -153,214 +163,196 @@ export function BookAppointmentPage() {
     }
   }
 
-  // --- Step 3: Confirmation ---
-  if (step === 3 && confirmedAppointment) {
+  if (confirmedAppointment) {
+    const queue = confirmedAppointment.queueNumber != null ? String(confirmedAppointment.queueNumber).padStart(2, '0') : null;
     return (
       <DashboardLayout>
-        <div className="mx-auto flex max-w-lg flex-col items-center py-12 text-center">
-          <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-success-light">
-            <svg viewBox="0 0 24 24" className="h-8 w-8 text-success" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-          </div>
-          <h1 className="text-2xl font-bold text-text-primary">Appointment Confirmed!</h1>
-          <p className="mt-2 text-sm text-text-muted">Your appointment has been successfully booked.</p>
+        <div className="mx-auto flex max-w-lg flex-col items-center py-6 text-center sm:py-12">
+          <CheckCircle size={56} weight="fill" className="text-primary" aria-hidden="true" />
+          <h1 className="mt-4 text-[28px] font-semibold tracking-[-0.02em] text-text-primary">You’re booked</h1>
+          <p className="mt-1.5 text-[15px] text-text-muted">We’ve saved this visit to your appointments.</p>
 
-          <div className="mt-8 w-full rounded-xl border border-border bg-surface p-5 text-left">
-            <div className="flex items-center gap-3 border-b border-border pb-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-bold text-primary">{doctor.firstName[0]}{doctor.lastName[0]}</div>
-              <div>
-                <p className="text-sm font-semibold text-text-primary">{confirmedAppointment.doctorName}</p>
-                <p className="text-xs text-text-muted">{confirmedAppointment.specialty}</p>
+          <div className="mt-8 w-full overflow-hidden rounded-2xl border border-border bg-surface text-left">
+            <div className="flex items-center gap-3 p-5">
+              <Avatar name={`${doctor.firstName} ${doctor.lastName}`} />
+              <div className="min-w-0">
+                <p className="truncate font-semibold text-text-primary">{doctorName}</p>
+                <p className="truncate text-sm text-text-muted">{doctor.specialty}</p>
               </div>
             </div>
-            <div className="mt-4 grid gap-3 text-sm">
-              <div className="flex justify-between"><span className="text-text-muted">Date</span><span className="font-medium text-text-primary">{formatDate(confirmedAppointment.date)}</span></div>
-              <div className="flex justify-between"><span className="text-text-muted">Time</span><span className="font-medium text-text-primary">{formatTime(confirmedAppointment.time)}</span></div>
-              <div className="flex justify-between"><span className="text-text-muted">Type</span><span className="font-medium text-text-primary">{confirmedAppointment.consultationType}</span></div>
-              <div className="flex justify-between"><span className="text-text-muted">Location</span><span className="font-medium text-text-primary">{confirmedAppointment.location}</span></div>
-              <div className="flex justify-between"><span className="text-text-muted">Status</span><span className="inline-flex items-center rounded-md bg-success-light px-2 py-0.5 text-xs font-semibold capitalize text-success">{confirmedAppointment.status}</span></div>
-            </div>
+            <dl className="grid grid-cols-2 gap-4 border-t border-dashed border-border p-5 text-sm">
+              <div>
+                <dt className="text-text-muted">Date</dt>
+                <dd className="mt-0.5 font-medium text-text-primary">{formatLongDate(selectedDate.date)}</dd>
+              </div>
+              <div>
+                <dt className="text-text-muted">Time</dt>
+                <dd className="mt-0.5 font-medium text-text-primary">{formatTime(selectedTime)}</dd>
+              </div>
+              <div>
+                <dt className="text-text-muted">Visit type</dt>
+                <dd className="mt-0.5 font-medium text-text-primary">{typeLabel}</dd>
+              </div>
+              <div>
+                <dt className="text-text-muted">Queue number</dt>
+                <dd className="mt-0.5 font-semibold text-primary">{queue || 'Given on the day'}</dd>
+              </div>
+            </dl>
           </div>
 
-          <div className="mt-8 flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
-            <Link to={`/patient/appointments/${confirmedAppointment.id}`} className="inline-flex items-center justify-center rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-primary-800">View Appointment</Link>
-            <Link to="/patient" className="inline-flex items-center justify-center rounded-xl border border-border bg-surface px-6 py-3 text-sm font-semibold text-text-primary transition-colors hover:border-primary-200 hover:text-primary">Back to Dashboard</Link>
+          <div className="mt-6 w-full">
+            {chatHandoff ? (
+              <ChatAttachCard appointmentId={confirmedAppointment.id} handoff={chatHandoff} />
+            ) : (
+              <VisitIntakeFlow appointmentId={confirmedAppointment.id} />
+            )}
+          </div>
+
+          <div className="mt-8 flex w-full flex-col gap-3 sm:flex-row">
+            <Link to={`/patient/appointments/${confirmedAppointment.id}`} className={buttonClass({ size: 'lg', className: 'flex-1' })}>
+              View visit
+            </Link>
+            <Link to="/patient" className={buttonClass({ variant: 'outline', size: 'lg', className: 'flex-1' })}>
+              Back to home
+            </Link>
           </div>
         </div>
       </DashboardLayout>
     );
   }
 
-  const canProceedStep0 = selectedDate && selectedTime;
-  const canProceedStep1 = selectedType;
-
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-6 lg:gap-8">
-        {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <Link to={`/patient/doctors/${doctor.id}`} className="inline-flex items-center gap-1.5 text-xs font-medium text-text-muted hover:text-primary transition-colors">
-              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
-              Dr. {doctor.firstName} {doctor.lastName}
-            </Link>
-            <h1 className="mt-1 text-2xl font-bold text-text-primary">Book Appointment</h1>
-          </div>
-          <StepIndicator current={step} />
-        </div>
+      <div className="flex flex-col gap-8">
+        <PageHeader
+          back={<BackLink to={`/patient/doctors/${doctor.id}`}>{doctorName}</BackLink>}
+          title="Book a visit"
+          description="Choose a day, a time, and how you’d like to meet."
+        />
 
-        {/* Doctor summary */}
-        <div className="flex items-center gap-3.5 rounded-xl border border-border bg-surface p-4">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-bold text-primary">{doctor.firstName[0]}{doctor.lastName[0]}</div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-text-primary">Dr. {doctor.firstName} {doctor.lastName}</p>
-            <p className="text-xs text-text-muted">{doctor.specialty} · Rp {doctor.consultationFee.toLocaleString('id-ID')}</p>
-          </div>
-        </div>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="flex flex-col gap-6">
+            <Panel>
+              <SectionTitle number={1} title="Day" done={Boolean(selectedDate)} />
+              {availableDates.length === 0 ? (
+                <p className="mt-4 text-sm text-text-muted">This doctor has no open days in the next few weeks.</p>
+              ) : (
+                <div className="-mx-1 mt-4 flex gap-2 overflow-x-auto px-1 pb-2 [scrollbar-width:thin]" role="radiogroup" aria-label="Choose a day">
+                  {availableDates.map((d) => {
+                    const active = selectedDate?.date === d.date;
+                    return (
+                      <button
+                        key={d.date}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => {
+                          setSelectedDate(d);
+                          setSelectedTime('');
+                        }}
+                        className={`${optionClass(active)} flex w-[68px] shrink-0 flex-col items-center py-3`}
+                      >
+                        <span className="text-xs font-medium opacity-80">{d.weekday}</span>
+                        <span className="mt-0.5 text-xl font-semibold tabular-nums">{d.day}</span>
+                        <span className="text-xs opacity-80">{d.month}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </Panel>
 
-        {/* Step content */}
-        <div className="rounded-xl border border-border bg-surface p-5 sm:p-6">
-          {/* --- Step 0: Date & Time --- */}
-          {step === 0 && (
-            <div>
-              <h2 className="mb-1 text-base font-semibold text-text-primary">Select Date & Time</h2>
-              <p className="mb-5 text-sm text-text-muted">Choose your preferred appointment date and time slot.</p>
-
-              {/* Date selection */}
-              <div className="mb-6">
-                <p className="mb-3 text-sm font-medium text-text-secondary">Available Dates</p>
-                <div className="flex flex-wrap gap-2">
-                  {availableDates.map((d) => (
+            <Panel>
+              <SectionTitle number={2} title="Time" done={Boolean(selectedTime)} />
+              {!selectedDate ? (
+                <p className="mt-4 text-sm text-text-muted">Pick a day to see open times.</p>
+              ) : (
+                <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-5" role="radiogroup" aria-label={`Times on ${formatLongDate(selectedDate.date)}`}>
+                  {timeSlots.map((time) => (
                     <button
-                      key={d.date}
+                      key={time}
                       type="button"
-                      onClick={() => { setSelectedDate(d); setSelectedTime(''); }}
-                      className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${selectedDate?.date === d.date ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-primary hover:border-primary-300 hover:text-primary'}`}
+                      role="radio"
+                      aria-checked={selectedTime === time}
+                      onClick={() => setSelectedTime(time)}
+                      className={`${optionClass(selectedTime === time)} h-11 text-center text-sm font-semibold tabular-nums`}
                     >
-                      {d.label}
+                      {formatTime(time)}
                     </button>
                   ))}
                 </div>
-              </div>
-
-              {/* Time selection */}
-              {selectedDate && (
-                <div>
-                  <p className="mb-3 text-sm font-medium text-text-secondary">Available Times — {selectedDate.label}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {timeSlots.map((time) => (
-                      <button
-                        key={time}
-                        type="button"
-                        onClick={() => setSelectedTime(time)}
-                        className={`rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${selectedTime === time ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-primary hover:border-primary-300 hover:text-primary'}`}
-                      >
-                        {formatTime(time)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
               )}
-            </div>
-          )}
+            </Panel>
 
-          {/* --- Step 1: Consultation Type --- */}
-          {step === 1 && (
-            <div>
-              <h2 className="mb-1 text-base font-semibold text-text-primary">Select Consultation Type</h2>
-              <p className="mb-5 text-sm text-text-muted">Choose how you'd like to consult with the doctor.</p>
-              <div className="grid gap-3 sm:grid-cols-3">
+            <Panel>
+              <SectionTitle number={3} title="Visit type" done={Boolean(selectedType)} />
+              <div className="mt-4 grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Visit type">
                 {consultationTypes.map((ct) => (
                   <button
                     key={ct.id}
                     type="button"
+                    role="radio"
+                    aria-checked={selectedType === ct.id}
                     onClick={() => setSelectedType(ct.id)}
-                    className={`flex flex-col items-start rounded-xl border p-4 text-left transition-all ${selectedType === ct.id ? 'border-primary bg-primary-50 ring-2 ring-primary/20' : 'border-border bg-surface hover:border-primary-300'}`}
+                    className={`${optionClass(selectedType === ct.id)} p-4 text-left`}
                   >
-                    <p className={`text-sm font-semibold ${selectedType === ct.id ? 'text-primary' : 'text-text-primary'}`}>{ct.label}</p>
-                    <p className="mt-1 text-xs text-text-muted">{ct.description}</p>
+                    <span className="block text-sm font-semibold">{ct.label}</span>
+                    <span className="mt-1 block text-xs text-text-muted">{ct.description}</span>
                   </button>
                 ))}
               </div>
-            </div>
-          )}
+            </Panel>
+          </div>
 
-          {/* --- Step 2: Review --- */}
-          {step === 2 && (
-            <div>
-              <h2 className="mb-1 text-base font-semibold text-text-primary">Review Appointment</h2>
-              <p className="mb-5 text-sm text-text-muted">Please confirm the details below before booking.</p>
-              
-              {error && (
-                <div className="mb-5 rounded-lg border border-error/20 bg-error-light/50 p-4 text-sm font-medium text-error">
-                  {error}
-                </div>
-              )}
-
-              <div className="grid gap-4 text-sm sm:grid-cols-2">
-                <div className="rounded-lg bg-surface-muted p-4">
-                  <p className="text-xs text-text-muted">Doctor</p>
-                  <p className="mt-1 font-medium text-text-primary">Dr. {doctor.firstName} {doctor.lastName}</p>
-                </div>
-                <div className="rounded-lg bg-surface-muted p-4">
-                  <p className="text-xs text-text-muted">Specialty</p>
-                  <p className="mt-1 font-medium text-text-primary">{doctor.specialty}</p>
-                </div>
-                <div className="rounded-lg bg-surface-muted p-4">
-                  <p className="text-xs text-text-muted">Date</p>
-                  <p className="mt-1 font-medium text-text-primary">{formatDate(selectedDate.date)}</p>
-                </div>
-                <div className="rounded-lg bg-surface-muted p-4">
-                  <p className="text-xs text-text-muted">Time</p>
-                  <p className="mt-1 font-medium text-text-primary">{formatTime(selectedTime)}</p>
-                </div>
-                <div className="rounded-lg bg-surface-muted p-4">
-                  <p className="text-xs text-text-muted">Consultation Type</p>
-                  <p className="mt-1 font-medium text-text-primary">{consultationTypes.find((t) => t.id === selectedType)?.label}</p>
-                </div>
-                <div className="rounded-lg bg-surface-muted p-4">
-                  <p className="text-xs text-text-muted">Location</p>
-                  <p className="mt-1 font-medium text-text-primary">{doctor.location}</p>
-                </div>
+          <Panel title="Summary" className="h-fit lg:sticky lg:top-10">
+            <div className="flex items-center gap-3">
+              <Avatar name={`${doctor.firstName} ${doctor.lastName}`} />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-text-primary">{doctorName}</p>
+                <p className="truncate text-sm text-text-muted">{doctor.specialty}</p>
               </div>
             </div>
-          )}
-        </div>
 
-        {/* Navigation buttons */}
-        {step < 3 && (
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => { setStep((s) => Math.max(0, s - 1)); setError(''); }}
-              disabled={step === 0 || isSubmitting}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-5 py-2.5 text-sm font-semibold text-text-primary transition-colors hover:border-primary-200 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
-              Back
-            </button>
-            {step === 2 ? (
-              <button
-                type="button"
-                onClick={handleConfirm}
-                disabled={isSubmitting}
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-                {isSubmitting ? 'Confirming...' : 'Confirm Appointment'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setStep((s) => s + 1)}
-                disabled={step === 0 ? !canProceedStep0 : !canProceedStep1}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Continue
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6" /></svg>
-              </button>
+            <dl className="mt-5 flex flex-col gap-3 border-t border-border pt-5 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-text-muted">Day</dt>
+                <dd className="text-right font-medium text-text-primary">{selectedDate ? formatLongDate(selectedDate.date) : 'Not chosen'}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-text-muted">Time</dt>
+                <dd className="font-medium text-text-primary">{selectedTime ? formatTime(selectedTime) : 'Not chosen'}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-text-muted">Visit type</dt>
+                <dd className="text-right font-medium text-text-primary">{typeLabel}</dd>
+              </div>
+              {doctor.location && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-text-muted">Location</dt>
+                  <dd className="text-right font-medium text-text-primary">{doctor.location}</dd>
+                </div>
+              )}
+              {fee && (
+                <div className="flex justify-between gap-4 border-t border-border pt-3">
+                  <dt className="text-text-muted">Consultation fee</dt>
+                  <dd className="font-semibold text-text-primary">{fee}</dd>
+                </div>
+              )}
+            </dl>
+
+            {error && (
+              <p role="alert" className="mt-5 flex items-start gap-2 rounded-xl bg-red-50 px-3.5 py-3 text-sm text-red-800">
+                <WarningCircle size={18} weight="fill" className="mt-px shrink-0" aria-hidden="true" />
+                {error}
+              </p>
             )}
-          </div>
-        )}
+
+            <Button type="button" className="mt-5 w-full" onClick={handleConfirm} disabled={!canConfirm} loading={isSubmitting}>
+              {isSubmitting ? 'Booking' : 'Confirm booking'}
+            </Button>
+            {!canConfirm && <p className="mt-2 text-center text-xs text-text-muted">Choose a day and time to continue.</p>}
+          </Panel>
+        </div>
       </div>
     </DashboardLayout>
   );

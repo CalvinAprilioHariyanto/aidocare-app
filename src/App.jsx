@@ -10,6 +10,8 @@ import { BookAppointmentPage } from './pages/BookAppointmentPage';
 import { AppointmentsPage } from './pages/AppointmentsPage';
 import { AppointmentDetailPage } from './pages/AppointmentDetailPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
+import { HealthChatPage } from './pages/HealthChatPage';
+import { MyRecordsPage } from './pages/MyRecordsPage';
 
 import { HealthProfilePage } from './pages/HealthProfilePage';
 import { RegisterHealthProfilePage } from './pages/RegisterHealthProfilePage';
@@ -92,7 +94,15 @@ function App() {
         path="/patient/records"
         element={
           <ProtectedRoute allowedRole="patient">
-            <PlaceholderPage />
+            <MyRecordsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/patient/assistant"
+        element={
+          <ProtectedRoute allowedRole="patient">
+            <HealthChatPage />
           </ProtectedRoute>
         }
       />

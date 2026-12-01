@@ -1,14 +1,50 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { MagnifyingGlass, Star, Stethoscope, WarningCircle } from '@phosphor-icons/react';
 import { DashboardLayout } from '../components/dashboard/DashboardLayout';
+import { PageHeader } from '../components/ui/PageHeader';
+import { EmptyState } from '../components/ui/EmptyState';
+import { Avatar } from '../components/ui/Avatar';
 import { listDoctors } from '../services/doctorService';
 
-function StarRating({ rating }) {
+function formatFee(fee) {
+  return typeof fee === 'number' ? `Rp${fee.toLocaleString('id-ID')}` : null;
+}
+
+function DoctorCard({ doc }) {
+  const fullName = `dr. ${doc.firstName} ${doc.lastName}`.trim();
+  const fee = formatFee(doc.consultationFee);
+
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-semibold text-warning">
-      <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 fill-current"><path d="M10 1.608l2.117 6.515h6.851l-5.543 4.026 2.117 6.515L10 14.638l-5.542 4.026 2.117-6.515L1.032 8.123h6.851z" /></svg>
-      {rating}
-    </span>
+    <Link
+      to={`/patient/doctors/${doc.id}`}
+      className="group flex flex-col rounded-2xl border border-border bg-surface p-5 transition-colors hover:border-primary-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      <div className="flex items-start gap-3.5">
+        <Avatar name={`${doc.firstName} ${doc.lastName}`} size="lg" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-semibold text-text-primary group-hover:text-primary-800">{fullName}</p>
+          <p className="truncate text-sm text-text-muted">{doc.specialty}</p>
+          {typeof doc.rating === 'number' && (
+            <p className="mt-1.5 inline-flex items-center gap-1 text-sm text-text-secondary">
+              <Star size={14} weight="fill" className="text-amber-500" aria-hidden="true" />
+              <span className="font-semibold text-text-primary">{doc.rating.toFixed(1)}</span>
+              {doc.reviewCount ? <span className="text-text-muted">({doc.reviewCount} reviews)</span> : null}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {doc.bio && <p className="mt-4 line-clamp-2 text-sm leading-relaxed text-text-secondary">{doc.bio}</p>}
+
+      <div className="mt-auto flex items-end justify-between gap-3 border-t border-border pt-4 [margin-top:max(1rem,auto)]">
+        <div className="text-sm">
+          {fee && <p className="font-semibold text-text-primary">{fee}</p>}
+          {doc.experience ? <p className="text-text-muted">{doc.experience} years of practice</p> : null}
+        </div>
+        <span className="text-sm font-semibold text-primary group-hover:underline">See availability</span>
+      </div>
+    </Link>
   );
 }
 
@@ -17,7 +53,9 @@ export function FindDoctorPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
-  const [selectedSpecialty, setSelectedSpecialty] = useState('');
+  const [params] = useSearchParams();
+  const fromChat = params.get('from') === 'chat';
+  const [selectedSpecialty, setSelectedSpecialty] = useState(params.get('specialty') || '');
 
   useEffect(() => {
     let active = true;
@@ -41,121 +79,107 @@ export function FindDoctorPage() {
     const set = new Set();
     doctorsList.forEach((d) => {
       if (d.specialty) set.add(d.specialty);
-      if (Array.isArray(d.specialties)) {
-        d.specialties.forEach((s) => set.add(s));
-      }
+      if (Array.isArray(d.specialties)) d.specialties.forEach((s) => set.add(s));
     });
     return Array.from(set).sort();
   }, [doctorsList]);
 
   const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
     return doctorsList.filter((doc) => {
-      const query = search.toLowerCase();
       const matchesSearch =
         !query ||
         `${doc.firstName} ${doc.lastName}`.toLowerCase().includes(query) ||
-        (doc.specialty && doc.specialty.toLowerCase().includes(query)) ||
-        (doc.specialties && doc.specialties.some((s) => s.toLowerCase().includes(query)));
+        doc.specialty?.toLowerCase().includes(query) ||
+        doc.specialties?.some((s) => s.toLowerCase().includes(query));
       const matchesSpecialty =
-        !selectedSpecialty ||
-        doc.specialty === selectedSpecialty ||
-        (doc.specialties && doc.specialties.includes(selectedSpecialty));
+        !selectedSpecialty || doc.specialty === selectedSpecialty || doc.specialties?.includes(selectedSpecialty);
       return matchesSearch && matchesSpecialty;
     });
   }, [doctorsList, search, selectedSpecialty]);
 
+  const chipClass = (active) =>
+    `h-9 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
+      active ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-secondary hover:border-primary-300 hover:text-text-primary'
+    }`;
+
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-6 lg:gap-8">
-        {/* Header */}
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary sm:text-3xl">Find a Doctor</h1>
-          <p className="mt-1 text-sm text-text-muted">Search and book appointments with our specialists.</p>
-        </div>
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Find a doctor" description="Pick a doctor to see their open times and book a visit." />
+        {fromChat && (
+          <p className="rounded-xl bg-surface-mint px-4 py-3 text-sm text-primary-800">
+            Showing {selectedSpecialty || 'all'} doctors based on your chat with Aido. After you book, you can send your doctor a summary of the chat.
+          </p>
+        )}
 
-        {/* Filters */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
+        <div className="flex flex-col gap-4">
+          <div className="relative max-w-xl">
+            <MagnifyingGlass size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-text-placeholder" aria-hidden="true" />
             <input
-              type="text"
-              placeholder="Search by name or specialty…"
+              type="search"
+              aria-label="Search doctors"
+              placeholder="Search by name or specialty"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-border bg-surface py-3 pl-10 pr-4 text-sm text-text-primary outline-none transition placeholder:text-text-placeholder hover:border-primary-300 focus:border-primary focus:ring-4 focus:ring-primary/10"
+              className="h-12 w-full rounded-xl border border-border bg-surface pl-11 pr-4 text-[15px] text-text-primary outline-none transition placeholder:text-text-placeholder hover:border-slate-300 focus:border-primary focus:ring-4 focus:ring-primary/10"
             />
           </div>
-          <select
-            value={selectedSpecialty}
-            onChange={(e) => setSelectedSpecialty(e.target.value)}
-            className="rounded-xl border border-border bg-surface px-4 py-3 text-sm text-text-primary outline-none transition hover:border-primary-300 focus:border-primary focus:ring-4 focus:ring-primary/10"
-          >
-            <option value="">All Specialties</option>
-            {specialties.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
+
+          {specialties.length > 0 && (
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="group" aria-label="Filter by specialty">
+              <button type="button" className={chipClass(!selectedSpecialty)} aria-pressed={!selectedSpecialty} onClick={() => setSelectedSpecialty('')}>
+                All specialties
+              </button>
+              {specialties.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={chipClass(selectedSpecialty === s)}
+                  aria-pressed={selectedSpecialty === s}
+                  onClick={() => setSelectedSpecialty(selectedSpecialty === s ? '' : s)}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Loading / Error / Results */}
         {loading ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-surface py-16 text-center">
-            <svg className="h-8 w-8 animate-spin text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
-              <path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round" />
-            </svg>
-            <p className="mt-3 text-sm font-medium text-text-primary">Loading doctors…</p>
-          </div>
-        ) : error ? (
-          <div className="rounded-xl border border-error-200 bg-error-50 p-6 text-center text-sm text-error">
-            <p className="font-semibold">Unable to load doctor directory</p>
-            <p className="mt-1 text-xs">{error}</p>
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-surface py-16 text-center">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-surface-muted">
-              <svg viewBox="0 0 24 24" className="h-6 w-6 text-text-muted" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" /></svg>
-            </div>
-            <p className="text-sm font-medium text-text-primary">No doctors found</p>
-            <p className="mt-1 text-xs text-text-muted">Try a different search or filter.</p>
-          </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((doc) => (
-              <Link
-                key={doc.id}
-                to={`/patient/doctors/${doc.id}`}
-                className="group flex flex-col rounded-xl border border-border bg-surface p-5 transition-all hover:border-primary-200 hover:shadow-card"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-bold text-primary">
-                    {doc.firstName?.[0] || 'D'}{doc.lastName?.[0] || 'R'}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-text-primary group-hover:text-primary transition-colors">
-                      Dr. {doc.firstName} {doc.lastName}
-                    </p>
-                    <p className="text-xs text-text-muted">{doc.specialty}</p>
-                  </div>
-                </div>
-                <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-text-muted">
-                  <StarRating rating={doc.rating || 4.9} />
-                  <span>{doc.reviewCount || 90} reviews</span>
-                  <span className="inline-flex items-center gap-1">
-                    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" /></svg>
-                    Rp {(doc.consultationFee || 150000).toLocaleString('id-ID')}
-                  </span>
-                </div>
-                <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-text-secondary">{doc.bio}</p>
-                <div className="mt-4 flex items-center justify-between">
-                  <span className="text-xs text-text-muted">{doc.experience || 8} yrs experience</span>
-                  <span className="rounded-lg bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary transition group-hover:bg-primary group-hover:text-white">
-                    View Profile
-                  </span>
-                </div>
-              </Link>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Loading doctors">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-[210px] animate-pulse rounded-2xl border border-border bg-surface motion-reduce:animate-none" />
             ))}
           </div>
+        ) : error ? (
+          <div role="alert" className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">
+            <WarningCircle size={20} weight="fill" className="shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">The doctor list didn’t load.</p>
+              <p className="mt-0.5">{error} Refresh the page to try again.</p>
+            </div>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="rounded-2xl border border-border bg-surface">
+            <EmptyState
+              icon={Stethoscope}
+              title="No doctors match"
+              description="Try another name, or clear the specialty filter."
+            />
+          </div>
+        ) : (
+          <>
+            <p className="text-sm text-text-muted" aria-live="polite">
+              {filtered.length} {filtered.length === 1 ? 'doctor' : 'doctors'}
+              {selectedSpecialty ? ` in ${selectedSpecialty}` : ''}
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {filtered.map((doc) => (
+                <DoctorCard key={doc.id} doc={doc} />
+              ))}
+            </div>
+          </>
         )}
       </div>
     </DashboardLayout>

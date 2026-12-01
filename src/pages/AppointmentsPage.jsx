@@ -1,134 +1,135 @@
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { CalendarBlank, CalendarPlus, CaretRight, WarningCircle } from '@phosphor-icons/react';
 import { DashboardLayout } from '../components/dashboard/DashboardLayout';
+import { PageHeader } from '../components/ui/PageHeader';
+import { StatusBadge } from '../components/ui/StatusBadge';
+import { EmptyState } from '../components/ui/EmptyState';
+import { buttonClass } from '../components/ui/buttonClass';
 import { useAppointments } from '../context/AppointmentContext';
+import { getDoctorName, getSpecialty } from '../utils/appointments';
 
-const statusColors = {
-  confirmed: 'bg-success-light text-success',
-  pending: 'bg-warning-light text-warning',
-  cancelled: 'bg-error-light text-error',
-  completed: 'bg-surface-muted text-text-muted',
+const tabs = [
+  { id: 'upcoming', label: 'Upcoming' },
+  { id: 'past', label: 'Past' },
+  { id: 'cancelled', label: 'Cancelled' },
+];
+
+const emptyCopy = {
+  upcoming: { title: 'Nothing booked yet', description: 'Find a doctor and choose a time that works for you.' },
+  past: { title: 'No past visits', description: 'Visits move here after they’re done.' },
+  cancelled: { title: 'No cancelled visits', description: 'Visits you cancel will be listed here.' },
 };
 
-const filterOptions = ['all', 'confirmed', 'completed', 'cancelled'];
-
-function formatDate(dateStr) {
-  if (!dateStr) return '—';
-  return new Date(dateStr + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+function isUpcoming(apt) {
+  if (['cancelled', 'completed', 'no_show'].includes(apt.status)) return false;
+  return new Date(`${apt.date}T${apt.time || '23:59'}`) >= new Date();
 }
 
-function formatTime(time) {
-  if (!time) return '—';
-  const [h, m] = time.split(':').map(Number);
-  const suffix = h >= 12 ? 'PM' : 'AM';
-  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${suffix}`;
+function DateLeaf({ dateStr }) {
+  const d = new Date(`${dateStr}T00:00:00`);
+  return (
+    <div className="flex w-14 shrink-0 flex-col items-center rounded-xl border border-border py-2" aria-hidden="true">
+      <span className="text-xs font-medium text-text-muted">{d.toLocaleDateString('en-US', { month: 'short' })}</span>
+      <span className="text-xl font-semibold leading-tight tabular-nums text-text-primary">{d.getDate()}</span>
+    </div>
+  );
 }
 
 export function AppointmentsPage() {
   const { appointments, loading, error } = useAppointments();
-  const [filter, setFilter] = useState('all');
+  const [tab, setTab] = useState('upcoming');
 
-  const filtered = useMemo(() => {
-    const sorted = [...appointments].sort((a, b) => new Date(`${b.date}T${b.time}`) - new Date(`${a.date}T${a.time}`));
-    if (filter === 'all') return sorted;
-    return sorted.filter((apt) => apt.status === filter);
-  }, [appointments, filter]);
+  const groups = useMemo(() => {
+    const byDateAsc = (a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`);
+    return {
+      upcoming: appointments.filter(isUpcoming).sort(byDateAsc),
+      past: appointments.filter((a) => a.status !== 'cancelled' && !isUpcoming(a)).sort((a, b) => byDateAsc(b, a)),
+      cancelled: appointments.filter((a) => a.status === 'cancelled').sort((a, b) => byDateAsc(b, a)),
+    };
+  }, [appointments]);
+
+  const list = groups[tab];
 
   return (
     <DashboardLayout>
-      <div className="flex flex-col gap-6 lg:gap-8">
-        {/* Header */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-text-primary sm:text-3xl">Appointments</h1>
-            <p className="mt-1 text-sm text-text-muted">Manage and view your appointment history.</p>
-          </div>
-          <Link
-            to="/patient/find-doctor"
-            className="inline-flex items-center justify-center gap-2 self-start rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-800"
-          >
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
-            New Appointment
-          </Link>
-        </div>
+      <div className="flex flex-col gap-6">
+        <PageHeader
+          title="Appointments"
+          description="Your booked, past, and cancelled visits."
+          actions={(
+            <Link to="/patient/find-doctor" className={buttonClass()}>
+              <CalendarPlus size={18} weight="bold" aria-hidden="true" />
+              Book a visit
+            </Link>
+          )}
+        />
 
-        {/* Filter tabs */}
-        <div className="flex gap-1 rounded-lg bg-surface-muted p-1">
-          {filterOptions.map((f) => (
+        <div className="flex gap-6 border-b border-border" role="tablist" aria-label="Appointment groups">
+          {tabs.map((t) => (
             <button
-              key={f}
+              key={t.id}
               type="button"
-              onClick={() => setFilter(f)}
-              className={`flex-1 rounded-md px-3 py-2 text-xs font-semibold capitalize transition-colors ${filter === f ? 'bg-surface text-text-primary shadow-sm' : 'text-text-muted hover:text-text-primary'}`}
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`-mb-px flex items-center gap-2 border-b-2 pb-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary ${
+                tab === t.id ? 'border-primary text-primary-800' : 'border-transparent text-text-muted hover:text-text-primary'
+              }`}
             >
-              {f}
+              {t.label}
+              <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${tab === t.id ? 'bg-surface-mint text-primary-800' : 'bg-surface-muted text-text-muted'}`}>
+                {groups[t.id].length}
+              </span>
             </button>
           ))}
         </div>
 
-        {/* Loading / Error / List */}
         {loading ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-surface py-16 text-center">
-            <svg className="h-8 w-8 animate-spin text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
-              <path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round" />
-            </svg>
-            <p className="mt-3 text-sm font-medium text-text-primary">Loading appointments…</p>
+          <div className="flex flex-col gap-3" aria-label="Loading appointments">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="h-20 animate-pulse rounded-2xl bg-surface-muted motion-reduce:animate-none" />
+            ))}
           </div>
         ) : error ? (
-          <div className="rounded-xl border border-error-200 bg-error-50 p-6 text-center text-sm text-error">
-            <p className="font-semibold">Unable to load appointments</p>
-            <p className="mt-1 text-xs">{error}</p>
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-surface py-16 text-center">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-surface-muted">
-              <svg viewBox="0 0 24 24" className="h-6 w-6 text-text-muted" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
+          <div role="alert" className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">
+            <WarningCircle size={20} weight="fill" className="shrink-0" aria-hidden="true" />
+            <div>
+              <p className="font-semibold">Your appointments didn’t load.</p>
+              <p className="mt-0.5">{error} Refresh the page to try again.</p>
             </div>
-            <p className="text-sm font-medium text-text-primary">No appointments found</p>
-            <p className="mt-1 text-xs text-text-muted">
-              {filter === 'all' ? 'Book your first appointment with a doctor.' : `No ${filter} appointments.`}
-            </p>
-            {filter === 'all' && (
-              <Link to="/patient/find-doctor" className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-800">
-                Find a Doctor
-              </Link>
-            )}
+          </div>
+        ) : list.length === 0 ? (
+          <div className="rounded-2xl border border-border bg-surface">
+            <EmptyState
+              icon={CalendarBlank}
+              title={emptyCopy[tab].title}
+              description={emptyCopy[tab].description}
+              action={tab === 'upcoming' ? <Link to="/patient/find-doctor" className={buttonClass({ size: 'sm' })}>Find a doctor</Link> : null}
+            />
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
-            {filtered.map((apt) => {
-              const docName = apt.doctorName || apt.doctor?.name || `Dr. ${apt.doctor?.firstName || 'Doctor'} ${apt.doctor?.lastName || ''}`.trim();
-              const spec = apt.specialty || apt.doctor?.specialty || 'General Practice';
-              const initial = docName.split(' ').slice(1).map((n) => n[0]).join('') || 'DR';
-
-              return (
+          <ul className="overflow-hidden rounded-2xl border border-border bg-surface">
+            {list.map((apt, index) => (
+              <li key={apt.id} className={index > 0 ? 'border-t border-border' : ''}>
                 <Link
-                  key={apt.id}
                   to={`/patient/appointments/${apt.id}`}
-                  className="group flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 transition-all hover:border-primary-200 hover:shadow-card sm:flex-row sm:items-center sm:justify-between sm:p-5"
+                  className="flex items-center gap-4 px-4 py-4 transition-colors hover:bg-surface-muted/60 sm:px-5"
                 >
-                  <div className="flex items-center gap-3.5">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-bold text-primary">
-                      {initial}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-text-primary group-hover:text-primary transition-colors">{docName}</p>
-                      <p className="text-xs text-text-muted">{spec}</p>
-                    </div>
+                  <DateLeaf dateStr={apt.date} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-semibold text-text-primary">{getDoctorName(apt)}</p>
+                    <p className="truncate text-sm text-text-muted">
+                      {getSpecialty(apt)}, {apt.time}
+                      {apt.queueNumber != null && tab === 'upcoming' ? `, queue ${String(apt.queueNumber).padStart(2, '0')}` : ''}
+                    </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-text-muted sm:gap-4">
-                    <span>{formatDate(apt.date)}</span>
-                    <span>{formatTime(apt.time)}</span>
-                    <span>{apt.consultationType || 'General Consultation'}</span>
-                    <span className={`inline-flex items-center rounded-md px-2.5 py-1 text-xs font-semibold capitalize ${statusColors[apt.status] || 'bg-surface-muted text-text-muted'}`}>
-                      {apt.status}
-                    </span>
-                  </div>
+                  <StatusBadge status={apt.status} className="hidden sm:inline-flex" />
+                  <CaretRight size={18} className="shrink-0 text-text-placeholder" aria-hidden="true" />
                 </Link>
-              );
-            })}
-          </div>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </DashboardLayout>
